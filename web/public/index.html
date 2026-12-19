@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#030609">
+  <title>Lira · Голосовой ввод для Mac</title>
+  <meta name="description" content="Диктуй в чатах, письмах и заметках на Mac. Lira печатает у курсора во время речи. Выбери одну из шести локальных моделей Parakeet и Whisper.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Ты говоришь. Lira печатает.">
+  <meta property="og:description" content="Голосовой ввод для Mac. Прямо у курсора, даже без интернета.">
+  <link rel="canonical" href="https://lira-voice.vercel.app/">
+  <meta property="og:url" content="https://lira-voice.vercel.app/">
+  <meta property="og:image" content="https://lira-voice.vercel.app/assets/cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Лира парит над морем в лунном свете. Ты говоришь. Lira печатает.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/lira.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/touch.png">
+  <link rel="preload" href="/assets/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/night.webp" as="image">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/lira.js" defer></script>
+</head>
+<body>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17.34 1.3c.08 1.39-.47 2.67-1.26 3.64-.9 1.1-2.27 1.87-3.59 1.75-.15-1.33.46-2.74 1.22-3.62.87-1.02 2.37-1.76 3.63-1.77ZM19.7 12.94a4.9 4.9 0 0 1 2.31-4.1 5 5 0 0 0-3.95-2.19c-1.72-.17-3.27.99-4.18.99-.86 0-2.19-.96-3.61-.93a5.38 5.38 0 0 0-4.56 2.76c-1.96 3.37-.49 8.38 1.41 11.08.88 1.31 1.92 2.76 3.31 2.68 1.31-.04 1.84-.86 3.51-.86 1.64 0 2.13.86 3.55.83 1.45-.01 2.34-1.31 3.24-2.6.98-1.48 1.4-2.9 1.42-2.98a4.85 4.85 0 0 1-2.45-4.68Z" transform="translate(-1.5 -.25)"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" /></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" />
+  <path d="M12 2v2" />
+  <path d="M12 20v2" />
+  <path d="m4.93 4.93 1.41 1.41" />
+  <path d="m17.66 17.66 1.41 1.41" />
+  <path d="M2 12h2" />
+  <path d="M20 12h2" />
+  <path d="m6.34 17.66-1.41 1.41" />
+  <path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 5v14" />
+  <path d="m19 12-7 7-7-7" /></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2" />
+  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" />
+  <path d="M15 3v4a2 2 0 0 0 2 2h4" /></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+  <line x1="12" x2="12" y1="19" y2="22" /></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M18 6 6 18" />
+  <path d="m6 6 12 12" /></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1" />
+  <rect x="6" y="4" width="4" height="16" rx="1" /></symbol>
+<symbol id="timer-icon" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2" />
+  <line x1="12" x2="15" y1="14" y2="11" />
+  <circle cx="12" cy="14" r="8" /></symbol>
+<symbol id="arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" />
+  <path d="M19 12H5" /></symbol>
+<symbol id="arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" />
+  <path d="m12 5 7 7-7 7" /></symbol>
+<symbol id="github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+  <path d="M9 18c-4.51 2-5-2-7-2" /></symbol>
+<symbol id="arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" />
+  <path d="M7 17 17 7" /></symbol>
+<symbol id="panel-top" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 9h18" /></symbol>
+<symbol id="panel-bottom" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 15h18" /></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.9a1.7 1.7 0 0 1 2.6-1.45l11.06 7.1a1.7 1.7 0 0 1 0 2.9L8.6 20.55A1.7 1.7 0 0 1 6 19.1Z"/></symbol>
+    <symbol id="star" viewBox="0 0 11 13"><path d="M5 0h1v3h1v2h2v1h2v1H9v1H7v2H6v3H5v-3H4V8H2V7H0V6h2V5h2V3h1Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="buddy" viewBox="0 0 28 30">
+      <path fill="#0a131f" d="M17 0h4v4h2v4h2v4h2v11h-2v4h-4v2H7v-2H3v-4H1V12h2V8h4V2h6v2h4Z"/>
+      <path fill="#ffffff" d="M18 2h1v4h2v4h2v4h2v7h-2v4h-4v2H9v-2H5v-4H3v-7h2v-4h4V4h2v2h7Z"/>
+      <path fill="#cfebff" d="M3 18h2v3h2v2h4v2h8v-2h4v-3h2v1h-2v4h-4v2H9v-2H5v-4H3Z"/>
+      <path fill="#87c5f8" d="M9 25h10v2H9zM5 23h4v2H5zm14 0h4v2h-4z"/>
+      <path fill="#fff" d="M9 4h2v2H9zm9-2h1v4h-1zM7 10h3v2H7Z"/>
+    </symbol>
+  </svg>
+  <a class="skip" href="#demo">Перейти к демо</a>
+  <main>
+    <section class="hero" id="top" aria-labelledby="main-title">
+      <div class="sky" aria-hidden="true"><div class="dusk"></div></div>
+      <canvas id="air" aria-hidden="true"></canvas>
+      <header class="mast wrap">
+        <a class="brand" href="#top" aria-label="Lira, в начало"><img src="/assets/lira.svg" width="43" height="43" alt="">Lira</a>
+        <nav id="navigation" aria-label="Навигация">
+          <a href="#demo">Диктовка</a><a href="#settings">Капсула</a><a href="#models">Модели</a><a href="#privacy">Приватность</a><a href="#faq">Вопросы</a>
+        </nav>
+        <div class="mast-end">
+          <button type="button" class="theme round" aria-label="Светлая тема" title="Светлая тема"><svg aria-hidden="true"><use href="#sun"/></svg></button>
+          <a class="dark-button get" href="https://github.com/shinigamiyo/lira" target="_blank" rel="noopener noreferrer" aria-label="Исходный код Lira на GitHub"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
+          <button type="button" class="menu round" aria-label="Меню" aria-expanded="false" aria-controls="navigation"><i></i><i></i></button>
+        </div>
+      </header>
+      <div class="scene wrap">
+        <div class="hero-copy">
+          <h1 id="main-title">Ты говоришь.<br><span class="logotype">Lira</span> печатает<span class="period">.</span><span class="caret"></span></h1>
+          <p>Голосовой ввод для Mac с открытым кодом. Слова появляются у курсора, пока ты говоришь. Работает и без интернета.</p>
+          <div class="actions">
+            <a class="dark-button main-cta" href="https://github.com/shinigamiyo/lira/releases/download/v0.6.0-beta.1/Lira-0.6.0-beta.1-arm64.dmg" aria-describedby="compatibility"><svg aria-hidden="true"><use href="#apple"/></svg>Скачать DMG</a>
+            <a class="local" href="#demo" data-demo><svg aria-hidden="true"><use href="#play"/></svg>Смотреть демо</a>
+          </div>
+          <div class="requirements" id="compatibility">
+            <span>Бета · Apple Silicon · macOS 15.4+</span>
+            <span>Без проверки Apple <a href="#mac">Как установить</a></span>
+          </div>
+        </div>
+        <div class="friend">
+          <button type="button" class="character" aria-label="Познакомиться с Лирой">
+            <svg class="spark s1"><use href="#star"/></svg>
+            <svg class="spark s2"><use href="#star"/></svg>
+            <svg class="spark s3"><use href="#star"/></svg>
+            <svg class="spark s4"><use href="#star"/></svg>
+            <svg class="creature" viewBox="0 0 28 30" aria-hidden="true" shape-rendering="crispEdges">
+              <use href="#buddy"/>
+              <g class="eyes">
+                <path fill="#0a131f" d="M8 13h2v2h2v4H8zm8 0h4v6h-4z"/>
+              </g>
+              <path class="happy" fill="#0a131f" d="M7 16h1v-2h4v2h1v2h-2v-2H9v2H7zm8 0h1v-2h4v2h1v2h-2v-2h-2v2h-2z"/>
+              <path class="cheeks" fill="#64baf5" d="M6 19h3v1H6zm13 0h3v1h-3z"/>
+            </svg>
+            <span class="hello" aria-live="polite"></span>
+          </button>
+          <div class="companion-wave" aria-hidden="true"><span class="levels" data-bars="21"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo band wrap" id="demo" aria-labelledby="demo-heading">
+      <div class="copy">
+        <div class="keyset" aria-label="Control, Option, D"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd></div>
+        <h2 id="demo-heading">Сразу туда, <br>где курсор<span>.</span></h2>
+        <p>Поставь курсор в поле ввода. Нажми клавишу микрофона или сочетание выше и говори как обычно.</p>
+        <p>Нажми ещё раз, чтобы закончить. Перечитай текст и отправь, когда захочешь.</p>
+      </div>
+      <div class="demo-stage">
+        <div class="choices" role="group" aria-label="Сценарии диктовки">
+          <button aria-pressed="true" data-example="chat"><svg aria-hidden="true"><use href="#chat"/></svg>Чат</button>
+          <button aria-pressed="false" data-example="email"><svg aria-hidden="true"><use href="#mail"/></svg>Письмо</button>
+          <button aria-pressed="false" data-example="notes"><svg aria-hidden="true"><use href="#note"/></svg>Заметка</button>
+        </div>
+        <div class="mock" data-scene="chat">
+          <div class="window-head"><span class="lights"><i></i><i></i><i></i></span><span id="windowTitle">Сообщения</span></div>
+          <div class="desk">
+            <div class="context"><span class="avatar" aria-hidden="true"></span><span id="prompt">Встретимся у маяка вечером?</span></div>
+            <div class="draft"><span id="phrase"></span><span class="caret"></span></div>
+            <span id="result" class="assist" aria-live="polite"></span>
+          </div>
+          <div class="player">
+            <button type="button" class="round replay" aria-label="Начать пример заново"><svg aria-hidden="true"><use href="#again"/></svg></button>
+            <span class="levels" data-bars="25" aria-hidden="true"></span>
+            <time id="elapsed">0:00</time>
+            <button type="button" class="round play" aria-label="Воспроизвести пример"><svg aria-hidden="true"><use href="#play"/></svg></button>
+          </div>
+        </div>
+        <p class="caption"><svg aria-hidden="true"><use href="#mic"/></svg>Демо на готовых фразах без микрофона.</p>
+      </div>
+    </section>
+
+
+    <section class="studio" id="settings" aria-labelledby="studio-heading">
+      <div class="wrap studio-grid">
+        <div class="copy">
+          <h2 id="studio-heading">Капсула <br>по вкусу<span>.</span></h2>
+          <p>Выбери светлую или тёмную капсулу. Поставь её сверху или снизу. Волна движется в такт твоему голосу.</p>
+        </div>
+        <div class="console">
+          <div class="desktop" data-pos="bottom">
+            <div class="dusk"></div>
+            <div class="fake-bar"><img src="/assets/lira.svg" alt="" width="22" height="22"><span>Lira</span><span class="clock">10:24</span></div>
+            <div class="mini-pill" aria-hidden="true"><svg aria-hidden="true"><use href="#cross"/></svg><i class="record-dot"></i><span class="levels" data-bars="25"></span><time>0:08</time><span class="tick"><svg aria-hidden="true"><use href="#ok"/></svg></span></div>
+          </div>
+          <div class="panel">
+            <div class="choices" role="group" aria-label="Расположение капсулы">
+              <button data-placement="top" aria-pressed="false"><svg aria-hidden="true"><use href="#panel-top"/></svg>Сверху</button>
+              <button data-placement="bottom" aria-pressed="true"><svg aria-hidden="true"><use href="#panel-bottom"/></svg>Снизу</button>
+            </div>
+            <button type="button" class="switch" role="switch" aria-label="Ночная тема примера" aria-checked="false" id="shade"><svg aria-hidden="true"><use href="#moon"/></svg>Ночь</button>
+            <button type="button" class="switch" role="switch" aria-label="Таймер примера" aria-checked="true" id="timer"><svg aria-hidden="true"><use href="#timer-icon"/></svg>Таймер</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="library band" id="models" aria-labelledby="tapes-title">
+      <div class="wrap intro">
+        <h2 id="tapes-title">Выбери модель<span>.</span></h2>
+        <p>Установи любую локальную модель из каталога Lira. Скорость распознавания зависит от мощности и памяти твоего Mac.</p>
+      </div>
+      <div class="deck" role="region" aria-roledescription="карусель" aria-label="Сравнить шесть моделей" tabindex="0">
+        <div class="tapes"><div class="slide" role="group" aria-roledescription="модель" aria-label="1 из 6"><button class="tape" type="button" aria-label="Parakeet v3, 670 МБ" data-name="Parakeet v3" data-size="670 МБ" data-note="Для нескольких языков. Подойдёт, если в русской фразе часто встречаются английские слова." style="--label:#d6f1ff;--stripe:#3185e5"><span class="fasteners" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sticker" aria-hidden="true"><span class="heading"><span class="tape-no">01</span><b>Parakeet v3</b></span><span class="stripe"></span><span class="spools"><i></i><span class="tape-track"></span><i></i></span><span class="spec"><b>Lira</b><span>670 МБ</span></span></span><span class="housing" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
+<div class="slide" role="group" aria-roledescription="модель" aria-label="2 из 6"><button class="tape" type="button" aria-label="Whisper Tiny, 104 МБ" data-name="Whisper Tiny" data-size="104 МБ" data-note="Самая компактная. Для недлинных русских фраз, когда на диске мало места." style="--label:#f7fcff;--stripe:#6f9cb4"><span class="fasteners" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sticker" aria-hidden="true"><span class="heading"><span class="tape-no">02</span><b>Whisper Tiny</b></span><span class="stripe"></span><span class="spools"><i></i><span class="tape-track"></span><i></i></span><span class="spec"><b>Lira</b><span>104 МБ</span></span></span><span class="housing" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
+<div class="slide" role="group" aria-roledescription="модель" aria-label="3 из 6"><button class="tape" type="button" aria-label="Whisper Base, 161 МБ" data-name="Whisper Base" data-size="161 МБ" data-note="Для коротких сообщений и заметок на русском. Попробуй на Mac с небольшим объёмом памяти." style="--label:#b6dafb;--stripe:#285fc6"><span class="fasteners" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sticker" aria-hidden="true"><span class="heading"><span class="tape-no">03</span><b>Whisper Base</b></span><span class="stripe"></span><span class="spools"><i></i><span class="tape-track"></span><i></i></span><span class="spec"><b>Lira</b><span>161 МБ</span></span></span><span class="housing" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
+<div class="slide" role="group" aria-roledescription="модель" aria-label="4 из 6"><button class="tape" type="button" aria-label="Whisper Small, 375 МБ" data-name="Whisper Small" data-size="375 МБ" data-note="Для повседневной диктовки на русском. Средний размер среди моделей Whisper в Lira." style="--label:#e0ebf4;--stripe:#2c658d"><span class="fasteners" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sticker" aria-hidden="true"><span class="heading"><span class="tape-no">04</span><b>Whisper Small</b></span><span class="stripe"></span><span class="spools"><i></i><span class="tape-track"></span><i></i></span><span class="spec"><b>Lira</b><span>375 МБ</span></span></span><span class="housing" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
+<div class="slide" role="group" aria-roledescription="модель" aria-label="5 из 6"><button class="tape" type="button" aria-label="Whisper Medium, 946 МБ" data-name="Whisper Medium" data-size="946 МБ" data-note="Для русской диктовки на более мощном Mac. Проверь, комфортна ли тебе задержка." style="--label:#f5fbff;--stripe:#518bdb"><span class="fasteners" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sticker" aria-hidden="true"><span class="heading"><span class="tape-no">05</span><b>Whisper Medium</b></span><span class="stripe"></span><span class="spools"><i></i><span class="tape-track"></span><i></i></span><span class="spec"><b>Lira</b><span>946 МБ</span></span></span><span class="housing" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
+<div class="slide" role="group" aria-roledescription="модель" aria-label="6 из 6"><button class="tape" type="button" aria-label="Whisper Turbo, 1,31 ГБ" data-name="Whisper Turbo" data-size="1,31 ГБ" data-note="Самая большая в каталоге. Попробуй для русского текста, если есть запас памяти." style="--label:#9edfff;--stripe:#17538f"><span class="fasteners" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sticker" aria-hidden="true"><span class="heading"><span class="tape-no">06</span><b>Whisper Turbo</b></span><span class="stripe"></span><span class="spools"><i></i><span class="tape-track"></span><i></i></span><span class="spec"><b>Lira</b><span>1,31 ГБ</span></span></span><span class="housing" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div></div>
+      </div>
+      <div class="readout wrap">
+        <button class="prev round" aria-label="Предыдущая модель"><svg aria-hidden="true"><use href="#arrow-left"/></svg></button>
+        <div class="track-label" aria-live="polite" aria-atomic="true">
+          <h3 id="now">Parakeet v3</h3>
+          <p id="reason">Для диктовки на нескольких языках.</p>
+        </div>
+        <button class="next round" aria-label="Следующая модель"><svg aria-hidden="true"><use href="#arrow-right"/></svg></button>
+      </div>
+      <div class="dots" aria-label="Перейти к модели" role="group"></div>
+      <div class="howto wrap">
+        <p>В Lira зайди в «Настройки» → «Модели» и нажми «Скачать».<br> После проверки файлов модель включится сама.</p>
+      </div>
+    </section>
+    <section class="quiet" id="privacy" aria-labelledby="quiet-title">
+      <div class="stars" aria-hidden="true"></div>
+      <div class="quiet-copy">
+        <div class="safe"><svg viewBox="0 0 24 26" aria-hidden="true" shape-rendering="crispEdges"><path fill="#81d4ff" d="M7 0h10v2h2v2h2v7h2v13h-2v2H3v-2H1V11h2V4h2V2h2zm0 5v6h10V5h-2V4H9v1z" fill-rule="evenodd"/><path fill="#08131d" d="M10 15h4v4h-1v3h-2v-3h-1z"/></svg></div>
+        <h2 id="quiet-title">Твой голос<br>остаётся на Mac<span>.</span></h2>
+        <p>Скачай модель один раз и диктуй без интернета. Lira распознаёт речь на твоём Mac и не сохраняет аудиозаписи.</p>
+        <a class="model" href="#model-info">Как это устроено <svg aria-hidden="true"><use href="#down"/></svg></a>
+      </div>
+    </section>
+    <section class="faq band wrap" id="faq" aria-labelledby="questions">
+      <h2 id="questions">Частые <br>вопросы<span>.</span></h2>
+      <div class="answers">
+        <details id="mac">
+          <summary>Как скачать и установить Lira?</summary>
+          <p>Понадобится Mac с чипом Apple M1 или новее и macOS 15.4 или новее. Для Intel эта сборка не подходит.</p>
+          <p><a href="https://github.com/shinigamiyo/lira/releases/download/v0.6.0-beta.1/Lira-0.6.0-beta.1-arm64.dmg">Скачай DMG</a>, открой образ и перетащи Lira в «Программы». Открой Lira оттуда, выбери «Модели» и нажми «Скачать». После загрузки разреши доступ к микрофону и вводу текста в разделе «Разрешения».</p>
+          <p>Это бета-версия без подписи Developer ID и проверки Apple. macOS может заблокировать запуск. В этом случае <a href="https://github.com/shinigamiyo/lira#build" target="_blank" rel="noopener noreferrer">собери Lira из исходников</a> или дождись проверенного выпуска. <a href="https://github.com/shinigamiyo/lira/releases/tag/v0.6.0-beta.1" target="_blank" rel="noopener noreferrer">Сведения о версии и контрольная сумма</a>.</p>
+        </details>
+        <details id="model-info">
+          <summary>Как Lira работает без интернета?</summary>
+          <p>Модель хранится на Mac. Открытый движок <a href="https://k2-fsa.github.io/sherpa/onnx/" target="_blank" rel="noopener noreferrer">sherpa-onnx</a> превращает звук в текст прямо на процессоре. Интернет нужен только для скачивания новой модели с Hugging Face.</p>
+        </details>
+        <details>
+          <summary>Какую модель выбрать?</summary>
+          <p>Для нескольких языков начни с NVIDIA Parakeet TDT 0.6B v3. Если памяти мало, попробуй Whisper Tiny или Base. В Lira модели Whisper настроены на русскую речь. Сравни их на своей обычной фразе. Скорость зависит от процессора и свободной памяти.</p>
+        </details>
+        <details>
+          <summary>Можно подключить свою модель?</summary>
+          <p>Сейчас подходят шесть проверенных комплектов из <a href="#models">каталога Lira</a>. Если Lira нашла совместимые файлы на Mac, нажми «Включить». Для остальных нажми «Скачать». Произвольные файлы добавить пока нельзя.</p>
+        </details>
+        <details>
+          <summary>Как начать диктовать?</summary>
+          <p>Поставь курсор в поле и нажми Control + Option + D. В настройках можно выбрать вместо D клавишу R или пробел. На совместимой клавиатуре Apple можно включить клавишу микрофона. Остановить диктовку можно тем же сочетанием или галочкой на капсуле.</p>
+        </details>
+        <details>
+          <summary>Как поменять тему?</summary>
+          <p>Внизу боковой панели Lira нажми на солнце для белой темы, на луну для тёмной или на монитор, чтобы следовать за macOS. Цвет самой капсулы меняется отдельно в разделе «Капсула».</p>
+        </details>
+        <details>
+          <summary>Какие разрешения нужны?</summary>
+          <p>Микрофон нужен для записи речи. Чтобы Lira могла печатать в другом приложении и видеть активное поле, macOS запрашивает доступ к управлению Mac. Проверить каждый доступ можно в разделе «Разрешения».</p>
+        </details>
+        <details>
+          <summary>Что будет, если я переключу окно?</summary>
+          <p>Если Lira заметит смену окна, она остановит автоматический ввод. Закончи диктовку и выбери «Скопировать последний текст» в меню Lira. Уже напечатанные слова останутся в исходном поле.</p>
+        </details>
+        <details>
+          <summary>Где хранится текст?</summary>
+          <p>Lira помнит последнюю расшифровку до следующей успешной диктовки или выхода. Её можно забыть в разделе «Модели». Введённый текст остаётся в приложении, где ты диктовал. Оно может синхронизировать его по своим правилам.</p>
+        </details>
+        <details>
+          <summary>Сколько можно говорить подряд?</summary>
+          <p>Одна диктовка длится до пяти минут. После этого Lira закончит фразу. Чтобы продолжить, нажми клавишу микрофона ещё раз.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="/assets/lira.svg" width="44" height="44" alt="">Lira</a>
+      <span>Локальная диктовка для Mac</span>
+      <div class="foot-actions">
+        <button type="button" class="theme round" aria-label="Светлая тема" title="Светлая тема"><svg aria-hidden="true"><use href="#sun"/></svg></button>
+        <a class="source" href="https://github.com/shinigamiyo/lira" target="_blank" rel="noopener noreferrer">GitHub <svg aria-hidden="true"><use href="#arrow-up-right"/></svg></a>
+        <a class="to-top" href="#top">Наверх <svg aria-hidden="true"><use href="#down"/></svg></a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

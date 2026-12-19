@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 24 24">
+  <title>Lira</title>
+  <rect width="24" height="24" rx="5.35" fill="#0A131F"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M14 2.5H15V4.5H16V6.5H17V8.5H18V12.5H17V14.5H15V15.5H9V14.5H7V12.5H6V8.5H7V6.5H9V3.5H11V4.5H14Z M9 8.5H10V9.5H11V11.5H9Z M13 8.5H15V11.5H13Z"/>
+  <path fill="#81D4FF" d="M6.25 18.5H7.75V20H6.25Z M8.75 17.75H10.25V20.75H8.75Z M11.25 17H12.75V21.5H11.25Z M13.75 17.75H15.25V20.75H13.75Z M16.25 18.5H17.75V20H16.25Z"/>
+</svg>

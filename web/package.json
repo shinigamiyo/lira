@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@fontsource/press-start-2p": "5.3.1",
+    "embla-carousel": "8.6.0",
+    "lucide-static": "0.468.0",
+    "motion": "12.43.0"
+  },
+  "name": "lira-voice",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs && python3 offline.py"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
