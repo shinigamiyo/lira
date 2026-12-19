@@ -14,4 +14,4 @@
 
 ## Модели
 
-Файлы моделей не входят в репозиторий и DMG. Каждая модель имеет отдельные условия. Адреса репозиториев и ревизии для загрузки приведены в Models.json. Каталог использует конвертации sherpa-onnx с Hugging Face для [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) и [Whisper](https://github.com/openai/whisper). За совместимость с уже установленными моделями благодарим [OpenBot](https://github.com/openbot-hub/openbot).
+Файлы моделей не входят в репозиторий и DMG. Каждая модель имеет отдельные условия. Адреса репозиториев и ревизии для загрузки приведены в Models.json. Каталог использует конвертации sherpa-onnx с Hugging Face для [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) и [Whisper](https://github.com/openai/whisper). Lira может использовать совместимые файлы из стороннего каталога в режиме чтения.
