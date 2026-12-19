@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AppKit
 
 @main @MainActor enum LibraryCheck {
     static func until(_ condition: ()->Bool) async throws {
@@ -21,9 +22,38 @@ import AVFoundation
         print("Проверка аудио",model?.name ?? "?",text.count,"символов")
         precondition(!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
     }
+    static func playIfRequested(_ model: SpeechModel?) async throws {
+        guard CommandLine.arguments.contains("--stream") else { return }
+        _ = NSApplication.shared
+        let data = try AVAudioFile(forReading:URL(fileURLWithPath:CommandLine.arguments[1]))
+        let rate = Int(data.processingFormat.sampleRate)
+        let input = Speech()
+        let field = Editor()
+        let draft = LiveDraft(initial:field.range)
+        var partials = 0
+        input.onText = { _,text,final in
+            let before = field.writes
+            draft.receive(text, final:final, in:field)
+            if !final && before != field.writes { partials += 1 }
+        }
+        let chunk = AVAudioPCMBuffer(pcmFormat:data.processingFormat,frameCapacity:AVAudioFrameCount(rate/20))!
+        while data.framePosition < data.length {
+            try data.read(into:chunk,frameCount:chunk.frameCapacity)
+            if chunk.frameLength == 0 { break }
+            let frames = UnsafeBufferPointer(start:chunk.floatChannelData![0],count:Int(chunk.frameLength))
+            input.feed(Array(frames),rate)
+            try await Task.sleep(nanoseconds:50_000_000)
+        }
+        await withCheckedContinuation { (done:CheckedContinuation<Void,Never>) in
+            input.flush { done.resume() }
+        }
+        precondition(draft.failure == nil && !draft.transcript.isEmpty)
+        field.check(draft.transcript)
+        print(model?.name ?? "?", "AppKit OK, characters:",draft.transcript.count,"live writes:",partials)
+    }
     static func main() async throws {
         guard CommandLine.arguments.count > 1 else {
-            print("Usage: bash Tests/check.sh path/to/mono.wav [--isolated | --download | --all]")
+            print("Usage: bash Tests/check.sh path/to/mono.wav [--isolated | --download | --all] [--stream]")
             exit(2)
         }
         let catalog=SpeechModel.read(from:URL(fileURLWithPath:"Models.json"))
@@ -48,6 +78,7 @@ import AVFoundation
                 exit(3)
             }
             try sample(empty.current)
+            try await playIfRequested(empty.current)
             let next=ModelLibrary(catalog:catalog,store:ModelStore(root:temp,shared:temp),defaults:defaults)
             next.start()
             try await until{next.pending == nil}
@@ -60,6 +91,7 @@ import AVFoundation
         try await until{library.pending == nil}
         precondition(library.ready && library.current?.id == catalog[0].id)
         try sample(library.current)
+        try await playIfRequested(library.current)
         let tiny=catalog[2]
         let testFile=temp.appendingPathComponent("bad.txt")
         try Data([0,2,4,8]).write(to:testFile)
@@ -80,6 +112,7 @@ import AVFoundation
         try await until{library.pending == nil}
         precondition(library.current?.id == catalog[1].id)
         try sample(library.current)
+        try await playIfRequested(library.current)
         if CommandLine.arguments.contains("--download") {
             library.choose(tiny)
             try await until{(library.percent ?? 0)>0 || library.pending == nil}

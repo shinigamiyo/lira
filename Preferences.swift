@@ -69,14 +69,33 @@ enum WindowTheme: String, CaseIterable {
 }
 
 @MainActor final class Preferences: ObservableObject {
-    let models=ModelLibrary()
+    let models: ModelLibrary
     @Published var page = Page.general
-    @Published var positionTop = UserDefaults.standard.bool(forKey:"top")
-    @Published var timerVisible = !UserDefaults.standard.bool(forKey:"hideTime")
-    @Published var windowTheme = WindowTheme(rawValue:UserDefaults.standard.string(forKey:"windowTheme") ?? "") ?? .dark
-    @Published var style = UserDefaults.standard.integer(forKey:"pillStyle")
-    @Published var enabled = !UserDefaults.standard.bool(forKey:"disableMic")
-    @Published var chord = Chord(rawValue:UserDefaults.standard.string(forKey:"chord") ?? "") ?? .d
+    @Published var positionTop = false
+    @Published var timerVisible = true
+    @Published var windowTheme = WindowTheme.dark
+    @Published var style = 0
+    @Published var enabled = true
+    @Published var chord = Chord.d
+
+    init(preview: Bool = false) {
+        if preview {
+            // Render examples without looking at installed models or personal preferences.
+            let empty = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            models = ModelLibrary(store: ModelStore(root:empty, shared:empty))
+            models.preview()
+            return
+        }
+        models = ModelLibrary()
+        let defaults = UserDefaults.standard
+        positionTop = defaults.bool(forKey:"top")
+        timerVisible = !defaults.bool(forKey:"hideTime")
+        windowTheme = WindowTheme(rawValue:defaults.string(forKey:"windowTheme") ?? "") ?? .dark
+        style = defaults.integer(forKey:"pillStyle")
+        enabled = !defaults.bool(forKey:"disableMic")
+        chord = Chord(rawValue:defaults.string(forKey:"chord") ?? "") ?? .d
+    }
+
     @Published var shortcutError = ""
     @Published var keyAvailable = false
     @Published var micKeyRegistered = false
@@ -100,12 +119,12 @@ enum WindowTheme: String, CaseIterable {
     var onCopy: () -> Void = {}
     var onClear: () -> Void = {}
 
-    var permitsInput: Bool { mic == .authorized && sendKeys }
+    var permitsInput: Bool { mic == .authorized && sendKeys && ax }
     var missing: Int { (ax ? 0 : 1) + (sendKeys ? 0 : 1) + (mic == .authorized ? 0 : 1) }
     var state: String {
         if modelError {return "Нет модели"}
         if !modelLoaded {return "Загрузка…"}
-        if !permitsInput || (enabled && !ax) {return "Нужен доступ"}
+        if !permitsInput {return "Нужен доступ"}
         if !keyAvailable && !(enabled && micKeyRegistered && ax) {return "Через меню"}
         return "Готово"
     }
@@ -275,7 +294,7 @@ struct PreferencesView: View {
                     Spacer()
                     Button {
                         if prefs.modelError {prefs.page = .engine}
-                        else if !prefs.permitsInput || (prefs.enabled && !prefs.ax) {prefs.page = .access}
+                        else if !prefs.permitsInput {prefs.page = .access}
                         else {prefs.page = .engine}
                     } label: {
                         HStack(spacing:6) {
@@ -355,7 +374,7 @@ struct PreferencesView: View {
             }
             if !prefs.shortcutError.isEmpty {
                 note(prefs.shortcutError,"exclamationmark.triangle")
-            } else if prefs.modelError || !prefs.permitsInput || (prefs.enabled && !prefs.ax) {
+            } else if prefs.modelError || !prefs.permitsInput {
                 Button {prefs.page = prefs.modelError ? .engine : .access} label: {
                     Label(prefs.modelError ? "Выбрать модель" : "Проверить разрешения",systemImage:"arrow.right.circle")
                 }.buttonStyle(.plain).foregroundStyle(accent)

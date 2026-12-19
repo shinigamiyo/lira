@@ -1,5 +1,6 @@
 import Cocoa
 import AVFoundation
+import Carbon
 
 func frontmostWindowID(_ pid:pid_t)->CGWindowID? {
     guard let windows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] else{return nil}
@@ -62,11 +63,27 @@ final class Speech {
                 text=String(cString:ptr).trimmingCharacters(in:.whitespacesAndNewlines)
                 free(ptr)
             }
-            DispatchQueue.main.async { if !final { self.previewBusy=false }; self.onText?(id,text,final) }
+            DispatchQueue.main.async {
+                if !final {
+                    self.previewBusy=false
+                    guard id == self.index else { return } // A final result is already queued.
+                }
+                self.onText?(id,text,final)
+            }
         }
     }
 }
 
+func focused() -> AXUIElement? {
+    var ref:CFTypeRef?
+    guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),kAXFocusedUIElementAttribute as CFString,&ref) == .success, let ref, CFGetTypeID(ref)==AXUIElementGetTypeID() else{return nil}
+    return (ref as! AXUIElement)
+}
+func secure(_ field:AXUIElement)->Bool {
+    var value:CFTypeRef?
+    AXUIElementCopyAttributeValue(field,kAXSubroleAttribute as CFString,&value)
+    return value as? String == kAXSecureTextFieldSubrole
+}
 func attribute(_ field:AXUIElement,_ name:String)->CFTypeRef? {
     var value:CFTypeRef?
     guard AXUIElementCopyAttributeValue(field,name as CFString,&value) == .success else{return nil}
@@ -103,72 +120,117 @@ func focusedInput(_ focused:AXUIElement,_ expectedPID:pid_t)->AXUIElement? {
     return nil
 }
 
-final class Destination {
-    let pid:pid_t?
-    let windowID:CGWindowID?
-    let focusedElement:AXUIElement?
-    var changed=false
-    var transcript=""
-    init(_ pid:pid_t?){
-        self.pid=pid
-        self.windowID=pid.flatMap(frontmostWindowID)
-        if let pid,let element=focused(){
-            var focusedPID:pid_t=0
-            self.focusedElement=AXUIElementGetPid(element,&focusedPID) == .success && focusedPID==pid ? element : nil
-        }else{self.focusedElement=nil}
+private func protectedFocus(_ focus: AXUIElement) -> Bool {
+    var element: AXUIElement? = focus
+    for _ in 0..<12 {
+        guard let current = element else { return false }
+        if secure(current) { return true }
+        element = parent(current)
     }
-    func current()->Bool {
-        guard let pid else{return false}
-        let front=NSWorkspace.shared.frontmostApplication?.processIdentifier
-        return front==pid || front==ProcessInfo.processInfo.processIdentifier
-    }
-    func sameWindow()->Bool {
-        guard let pid else{return false}
-        guard let windowID,let current=frontmostWindowID(pid) else{return true}
-        return current==windowID
-    }
-    func sameFocus()->Bool {
-        guard let pid,focusedElement != nil,let current=focused() else{return true}
-        var focusedPID:pid_t=0
-        guard AXUIElementGetPid(current,&focusedPID) == .success else{return true}
-        return focusedPID==pid
-    }
-    private var previous=[String]()
-    private var committed=[String]()
-    var failure:String?
-    var input:AXUIElement?
-    var expectedCaret:Int?
-    var lastInput=Date.distantPast
+    return false
+}
 
-    func update(_ text:String,_ final:Bool)->String {
-        let words=text.split(whereSeparator:{$0.isWhitespace}).map(String.init)
-        defer {
-            previous=final ? [] : words
-            if final {
-                let phrase=words.joined(separator:" ")
-                if !phrase.isEmpty { transcript += (transcript.isEmpty ? "" : " ")+phrase }
-                committed=[]
+private func cursor(_ field: AXUIElement) -> NSRange? {
+    guard let r = selection(field), r.length >= 0, r.location <= Int(Int32.max), r.length <= Int(Int32.max) else { return nil }
+    return NSRange(location:r.location, length:r.length)
+}
+
+final class Destination: DraftField {
+    let pid: pid_t?
+    let windowID: CGWindowID?
+    let draft: LiveDraft
+    private let input: AXUIElement?
+    private let initialFocus: AXUIElement?
+    var changed = false
+
+    init(_ pid: pid_t?) {
+        self.pid = pid
+        windowID = pid.flatMap(frontmostWindowID)
+        // A menu command can momentarily focus Lira instead of the editor.
+        let focus: AXUIElement?
+        if let pid, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
+            focus = focused()
+        } else if let pid, let appFocus = attribute(AXUIElementCreateApplication(pid),kAXFocusedUIElementAttribute),
+                  CFGetTypeID(appFocus) == AXUIElementGetTypeID() {
+            focus = (appFocus as! AXUIElement)
+        } else { focus = nil }
+        initialFocus = focus
+        if let pid, let focus, !IsSecureEventInputEnabled(), !protectedFocus(focus) {
+            input = focusedInput(focus,pid)
+        } else { input = nil }
+        draft = LiveDraft(initial:input.flatMap(cursor))
+    }
+    func current() -> Bool {
+        guard let pid else { return false }
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        return front == pid || front == ProcessInfo.processInfo.processIdentifier
+    }
+    func sameWindow() -> Bool {
+        guard let pid else { return false }
+        guard let windowID else { return true }
+        return frontmostWindowID(pid) == windowID
+    }
+    func problem() -> String? {
+        guard CGPreflightPostEventAccess() else { return "Проверьте доступ в настройках Lira" }
+        guard let pid, !changed, sameWindow(),
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+            return "Окно изменилось · текст в меню"
+        }
+        guard !IsSecureEventInputEnabled(), let focus = focused(), !protectedFocus(focus) else {
+            return "Ввод недоступен · текст в меню"
+        }
+        guard let input, let initialFocus, CFEqual(initialFocus, focus),
+              let now = focusedInput(focus,pid), CFEqual(input,now) else {
+            return "Проверьте поле · текст в меню"
+        }
+        if let ranges = attribute(input,kAXSelectedTextRangesAttribute) as? [Any], ranges.count > 1 {
+            return "Несколько курсоров · текст в меню"
+        }
+        return nil
+    }
+    var range: NSRange? { input.flatMap(cursor) }
+    var canRevise: Bool {
+        guard let input, writable(input,kAXSelectedTextRangeAttribute),
+              writable(input,kAXSelectedTextAttribute) else { return false }
+        var names: CFArray?
+        guard AXUIElementCopyParameterizedAttributeNames(input,&names) == .success else { return false }
+        return (names as? [String])?.contains(kAXStringForRangeParameterizedAttribute) == true
+    }
+    private func axRange(_ span: NSRange) -> AXValue? {
+        var value = CFRange(location:span.location,length:span.length)
+        return AXValueCreate(.cfRange,&value)
+    }
+    func read(_ span: NSRange) -> String? {
+        guard let input, let value = axRange(span) else { return nil }
+        var result: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(input,kAXStringForRangeParameterizedAttribute as CFString,
+                                                         value,&result) == .success else { return nil }
+        return result as? String
+    }
+    func select(_ span: NSRange) -> Bool {
+        guard let input, let value = axRange(span) else { return false }
+        return AXUIElementSetAttributeValue(input,kAXSelectedTextRangeAttribute as CFString,value) == .success
+    }
+    func write(_ value: String) -> Bool {
+        guard let input else { return false }
+        return AXUIElementSetAttributeValue(input,kAXSelectedTextAttribute as CFString,value as CFString) == .success
+    }
+    func sendFinal(_ text: String) -> Bool {
+        guard let pid, problem() == nil, (range?.length ?? 0) == 0 else { return false }
+        let source = CGEventSource(stateID:.privateState)
+        for character in text {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                  !IsSecureEventInputEnabled(), let initialFocus, let now = focused(),
+                  CFEqual(initialFocus,now), !secure(now),
+                  let down = CGEvent(keyboardEventSource:source,virtualKey:0,keyDown:true),
+                  let up = CGEvent(keyboardEventSource:source,virtualKey:0,keyDown:false) else { return false }
+            let units = Array(String(character).utf16)
+            for event in [down,up] {
+                event.flags = []
+                event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units)
+                event.postToPid(pid)
             }
         }
-        let count=final ? words.count : zip(previous,words).prefix(while:{$0.0==$0.1}).count
-        guard count>committed.count || (final && count==committed.count && count>0) else{return ""}
-        // Never erase existing input or guess an offset after a revised prefix.
-        func normalized(_ word:String)->String {
-            word.lowercased().trimmingCharacters(in:.punctuationCharacters)
-        }
-        guard zip(committed,words).allSatisfy({normalized($0.0)==normalized($0.1)}) else {
-            if final {failure="Фраза изменилась · полный текст в меню"}
-            return ""
-        }
-        var delta=""
-        if let old=committed.last {
-            let revised=words[committed.count-1]
-            if revised.hasPrefix(old) {delta += revised.dropFirst(old.count)}
-        }
-        if count==committed.count {return delta}
-        if !committed.isEmpty || !transcript.isEmpty {delta += " "}
-        delta += words[committed.count..<count].joined(separator:" ")
-        committed=Array(words.prefix(count))
-        return delta
+        return true
     }
 }

@@ -10,16 +10,6 @@ final class Meter: ObservableObject {
     var stop: ()->Void = {}
     var cancel: ()->Void = {}
 }
-func focused() -> AXUIElement? {
-    var ref:CFTypeRef?
-    guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),kAXFocusedUIElementAttribute as CFString,&ref) == .success, let ref, CFGetTypeID(ref)==AXUIElementGetTypeID() else{return nil}
-    return (ref as! AXUIElement)
-}
-func secure(_ field:AXUIElement)->Bool {
-    var value:CFTypeRef?
-    AXUIElementCopyAttributeValue(field,kAXSubroleAttribute as CFString,&value)
-    return value as? String == kAXSecureTextFieldSubrole
-}
 @MainActor final class App: NSObject, NSApplicationDelegate,NSMenuDelegate {
     let meter=Meter()
     let panel=NSPanel(contentRect:NSMakeRect(0,0,350,90),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
@@ -235,66 +225,6 @@ func secure(_ field:AXUIElement)->Bool {
         prefs.lastMessage=ok ? "Текст скопирован" : "Не удалось скопировать"
         if recorder==nil && !busy && settingsWindow?.isKeyWindow != true {show(prefs.lastMessage)}
     }
-    func typeLive(_ text:String,_ dest:Destination) {
-        guard !text.isEmpty,dest.failure==nil else{return}
-        guard CGPreflightPostEventAccess() else {
-            dest.failure="Проверьте доступ в настройках Lira"
-            return
-        }
-        guard let pid=dest.pid,!dest.changed,dest.sameWindow(),
-              NSWorkspace.shared.frontmostApplication?.processIdentifier==pid else {
-            dest.failure="Окно изменилось · текст в меню"
-            return
-        }
-        let focus=focused()
-        guard !IsSecureEventInputEnabled(),!(focus.map(secureFocus) ?? false) else {
-            dest.failure="Защищённое поле · ввод остановлен"
-            return
-        }
-        if let field=focus.flatMap({focusedInput($0,pid)}) {
-            if let original=dest.input,!CFEqual(original,field) {
-                dest.failure="Поле изменилось · текст в меню"
-                return
-            }
-            dest.input=field
-            if let range=selection(field) {
-                if let expected=dest.expectedCaret, Date().timeIntervalSince(dest.lastInput)>0.25, expected != range.location || range.length != 0 {
-                    dest.failure="Курсор сместился · текст в меню"
-                    return
-                }
-                dest.expectedCaret=max(range.location,dest.expectedCaret ?? 0)+text.utf16.count
-                dest.lastInput=Date()
-            } else {dest.expectedCaret=nil}
-        } else if dest.input != nil {
-            dest.failure="Фокус потерян · текст в меню"
-            return
-        }
-        let source=CGEventSource(stateID:.privateState)
-        for character in text {
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier==pid,
-                  !IsSecureEventInputEnabled(),
-                  let down=CGEvent(keyboardEventSource:source,virtualKey:0,keyDown:true),
-                  let up=CGEvent(keyboardEventSource:source,virtualKey:0,keyDown:false) else {
-                dest.failure="Ввод остановлен · текст в меню"
-                return
-            }
-            let units=Array(String(character).utf16)
-            for event in [down,up] {
-                event.flags=[]
-                event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units)
-                event.post(tap:.cghidEventTap)
-            }
-        }
-    }
-    func secureFocus(_ focus:AXUIElement)->Bool {
-        var element:AXUIElement?=focus
-        for _ in 0..<12 {
-            guard let current=element else{return false}
-            if secure(current){return true}
-            element=parent(current)
-        }
-        return false
-    }
     func applicationWillTerminate(_ notification:Notification){
         if let activationObserver {NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)}
         if AXIsProcessTrusted(){_ = bindMic(0)}
@@ -332,7 +262,6 @@ func secure(_ field:AXUIElement)->Bool {
         let ownPID=ProcessInfo.processInfo.processIdentifier
         let targetPID=frontPID==ownPID ? lastExternalPID : (frontPID ?? lastExternalPID)
         let dest=Destination(targetPID)
-        if let pid=targetPID,let focus=dest.focusedElement {dest.input=focusedInput(focus,pid)}
         let stream=Speech()
         let engine=AVAudioEngine()
         let input=engine.inputNode
@@ -343,9 +272,8 @@ func secure(_ field:AXUIElement)->Bool {
         let rate=Int(format.sampleRate)
         stream.onText={ [weak self,weak stream] _,text,final in
             guard let self,let stream,self.speech===stream else{return}
-            let delta=dest.update(text,final)
-            self.typeLive(delta,dest)
-            if final && !dest.transcript.isEmpty {self.last=dest.transcript}
+            dest.draft.receive(text, final:final, in:dest)
+            if final && !dest.draft.transcript.isEmpty {self.last=dest.draft.transcript}
         }
         input.installTap(onBus:0,bufferSize:AVAudioFrameCount(rate/20),format:nil){[weak self,weak stream] buffer,_ in
             guard let ptr=buffer.floatChannelData?[0] else{return}
@@ -392,11 +320,11 @@ func secure(_ field:AXUIElement)->Bool {
         stream.flush {
             self.busy=false;self.speech=nil;self.destination=nil
             self.prefs.models.resume()
-            let transcript=dest.transcript.trimmingCharacters(in:.whitespacesAndNewlines)
+            let transcript=dest.draft.transcript.trimmingCharacters(in:.whitespacesAndNewlines)
             if transcript.isEmpty {self.show("Не слышно речи")}
             else {
                 self.last=transcript
-                if let reason=dest.failure {self.show(reason)}
+                if let reason=dest.draft.failure {self.show(reason)}
                 else {self.panel.orderOut(nil)}
             }
         }
@@ -405,8 +333,7 @@ func secure(_ field:AXUIElement)->Bool {
 let application=NSApplication.shared
 if CommandLine.arguments.contains("--preview"){
     try MainActor.assumeIsolated {
-        let prefs=Preferences()
-        prefs.models.preview()
+        let prefs=Preferences(preview:true)
         prefs.modelLoaded=true; prefs.ax=true; prefs.sendKeys=true; prefs.mic = .authorized
         prefs.keyAvailable=true; prefs.micKeyRegistered=true
         prefs.timerVisible=true; prefs.positionTop=false; prefs.style=0

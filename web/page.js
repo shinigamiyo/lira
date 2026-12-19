@@ -73,15 +73,15 @@ import {animate} from 'motion/mini'
     if(node?.tagName==='DETAILS') node.open=true;
   }
   addEventListener('hashchange',showAnswer);
-  $('a[href="#mac"]').addEventListener('click',()=>{$('#mac').open=true});
+  $('.requirements a[href="#mac"]').addEventListener('click',()=>{$('#mac').open=true});
   $('.model').addEventListener('click',()=>{$('#model-info').open=true});
   showAnswer();
 
   // Sample phrases only. The site never opens an audio device.
   const samples = {
-    chat:['Сообщения','Встретимся у маяка вечером?', 'Давай в семь у пирса. Я захвачу плед и термос с чаем.'],
-    email:['Новое письмо','Тема   ·   Фотографии для выставки','Привет, Аня! Я выбрал три снимка. Предлагаю начать с того, где маяк в тумане.'],
-    notes:['Заметки','Идея для поездки','Уехать на выходные к морю. Взять камеру, найти старый причал и снять рассвет.']
+    chat:['Сообщения','Давай в семь. Захвачу чай!'],
+    email:['Почта','Привет, Антон! Начнём с кадра, где маяк в тумане.'],
+    notes:['Заметки','Взять камеру и термос. Снять рассвет у старого маяка.']
   };
   const mock=$('.mock'), phrase=$('#phrase'), play=$('.play'), player=$('.player');
   const controls=all('[data-example]');
@@ -146,9 +146,9 @@ import {animate} from 'motion/mini'
     paint();
     sampleFrame=requestAnimationFrame(step);
   }
-  function start(reset=true) {
+  function start(reset=true, manual=false) {
     stop();visited=true;
-    if(still){finish();return}
+    if(still&&!manual){finish();return}
     if(reset||time>=duration)time=0;
     $('#result').textContent='';paint();
     player.classList.add('playing');$('.keyset').classList.add('playing');
@@ -156,10 +156,10 @@ import {animate} from 'motion/mini'
     active=true;lastMark=performance.now();sampleFrame=requestAnimationFrame(step);
   }
   function scenario(name) {
-    const [title,prompt,speech]=samples[name];
+    const [title,speech]=samples[name];
     mock.dataset.scene=name;
     $('#windowTitle').textContent=title;
-    $('#prompt').textContent=prompt;
+    $('#result').textContent='';
     let marker=330;
     cue=speech.split(' ').map(word=>{
       const t=marker;
@@ -173,8 +173,8 @@ import {animate} from 'motion/mini'
     select(controls,button);scenario(button.dataset.example);start();
     if(!still)animate($('.desk'),{opacity:[.15,1],transform:['translateY(8px)','translateY(0px)']},{duration:.26,ease:'easeOut'});
   }));
-  play.addEventListener('click',()=>active?stop():start(false));
-  $('.replay').addEventListener('click',()=>start());
+  play.addEventListener('click',()=>active?stop():start(false,true));
+  $('.replay').addEventListener('click',()=>start(true,true));
   let pendingDemo=false;
   const watchPlayer=new IntersectionObserver(entries=>{
     const visible=entries[0].intersectionRatio;
@@ -184,7 +184,7 @@ import {animate} from 'motion/mini'
   watchPlayer.observe(mock);
   all('[data-demo]').forEach(a=>a.addEventListener('click',e=>{
     e.preventDefault();
-    const target=$('.demo-stage');
+    const target=$('.demo');
     target.scrollIntoView({block:'center',behavior:still?'instant':'smooth'});
     if(location.protocol!=='file:' && location.hash!=='#demo')history.pushState(null,'','#demo');
     controls.find(b=>b.getAttribute('aria-pressed')==='true').focus({preventScroll:true});
@@ -274,7 +274,7 @@ import {animate} from 'motion/mini'
     still=value;html.classList.toggle('still',value);
     html.classList.toggle('animate',!value);
     if(still){
-      if(active||!visited)finish();
+      finish();
       drawAir(0);character.style.removeProperty('--x');character.style.removeProperty('--y');
     }else runSky();
     lift();

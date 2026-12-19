@@ -10,7 +10,7 @@
 
 ## Сайт и встроенное демо
 
-Тексты лицензий Onest, Press Start 2P, Lucide, Motion, Embla и вспомогательных библиотек находятся в web/public/assets/Onest-LICENSE.txt и web/public/assets/licenses.txt. Файлы лицензий включены в приложение. Панорамы подготовлены с помощью GPT Image.
+Тексты лицензий Onest, Press Start 2P, Lucide, Motion, Embla, Primer Octicons и вспомогательных библиотек находятся в web/public/assets/Onest-LICENSE.txt и web/public/assets/licenses.txt. Файлы лицензий включены в приложение. Панорамы подготовлены с помощью GPT Image.
 
 ## Модели
 

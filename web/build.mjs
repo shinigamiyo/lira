@@ -5,7 +5,7 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read = (file)=>fs.readFileSync(file,'utf8')
 const write = (file,data)=>fs.writeFileSync(file,data)
 const icons={again:'rotate-ccw',moon:'moon',sun:'sun',ok:'check',down:'arrow-down',chat:'message-circle',mail:'mail',note:'sticky-note',mic:'mic',cross:'x',pause:'pause','timer-icon':'timer'}
-for(const name of ['arrow-left','arrow-right','github','arrow-up-right','panel-top','panel-bottom']) icons[name]=name
+for(const name of ['arrow-left','arrow-right','wifi','battery-full','search','arrow-up','video','paperclip','square-pen','mic-off','panel-top','panel-bottom','download','arrow-up-right']) icons[name]=name
 const defs=Object.entries(icons).map(([id,name])=>{
     const body=read('node_modules/lucide-static/icons/'+name+'.svg').split(/<svg[^>]*>/)[1].split('</svg>')[0]
     return '<symbol id="'+id+'" viewBox="0 0 24 24">'+body.trim()+'</symbol>'
@@ -37,19 +37,30 @@ function tape({name,size},index){
       '<span class="housing" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>'
 }
 const sequence=[0,2,3,4,5,1]
-const release=JSON.parse(read('../packaging/release.json'))
-const {repository,tag,asset}=release
-if(!/^v[0-9][0-9.a-z-]+$/.test(tag)||!/^Lira-[0-9.a-z-]+-arm64\.dmg$/.test(asset)||
-   !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repository)) throw Error('Проверьте параметры выпуска')
+const {repository,tag,asset}=JSON.parse(read('../packaging/release.json'))
+if(!/^https:\/\/github\.com\/[a-z0-9-]+\/[a-z0-9._-]+$/i.test(repository) ||
+   !/^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$/.test(tag) ||
+   asset!=='Lira-'+tag.slice(1)+'-arm64.dmg') throw Error('Проверьте параметры беты')
+const installer=repository+'/releases/download/'+tag+'/'+asset
+const release=repository+'/releases/tag/'+tag
 const doc=read('page.html').replace('<!-- ICONS -->',defs)
      .replaceAll('{{REPO}}',repository)
-     .replaceAll('{{DMG}}',repository+'/releases/download/'+tag+'/'+asset)
-     .replaceAll('{{RELEASE}}',repository+'/releases/tag/'+tag)
+     .replaceAll('{{SOURCE}}',repository+'/tree/'+tag)
+     .replaceAll('{{RELEASE}}',release)
+     .replaceAll('{{VERSION}}',tag.slice(1))
+     .replaceAll('{{DMG}}',installer)
      .replace('<!-- TAPES -->',sequence.map((id,i)=>tape(models[id],i)).join('\n'))
      .replaceAll('<svg><use','<svg aria-hidden="true"><use')
 for (const [,id] of doc.matchAll(/href="#([^"]+)"/g)) if(!doc.includes('id="'+id+'"'))throw Error('Нет цели '+id)
+const links=[...doc.matchAll(/href="([^"]+)"/g)].map(m=>m[1])
+if(/data-access|закрытая бета|\{\{[A-Z]+\}\}/i.test(doc) ||
+   !doc.includes('Скачать приложение') || !doc.includes('Developer ID') || !doc.includes('macOS может заблокировать запуск') ||
+   !links.includes(repository) || !links.includes(release) ||
+   links.filter(url=>url===installer).length!==2 ||
+   links.some(url=>url.endsWith('.dmg') && url!==installer)) throw Error('Проверьте ссылки выпуска')
 write('public/index.html',doc)
 const lic=['motion','motion-dom','motion-utils','framer-motion'].map(dep=>[dep,'node_modules/'+dep+'/LICENSE.md'])
+lic.push(['GitHub mark (Primer Octicons)','licenses/octicons.txt'])
 lic.push(['Embla 8.6.0','licenses/embla.txt'],['Lucide','node_modules/lucide-static/LICENSE'],['tslib','node_modules/tslib/LICENSE.txt'],['Press Start 2P','node_modules/@fontsource/press-start-2p/LICENSE'])
 write('public/assets/licenses.txt',lic.map(([dep,path])=>dep+'\n'+read(path).replace(/\r\n/g,'\n')).join('\n\n'))
 fs.copyFileSync('node_modules/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2','public/assets/pixel.woff2')
