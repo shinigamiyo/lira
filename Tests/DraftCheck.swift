@@ -18,7 +18,7 @@ import AppKit
         for (i,pair) in examples.enumerated() {
             let field = Editor()
             field.keepSelected = i.isMultiple(of:2)
-            let draft = LiveDraft(initial: field.range)
+            let draft = LiveDraft(initial: field.range,wait:{_ in})
             draft.receive(pair.0, final:false, in:field)
             field.check("")
             draft.receive(pair.0+" ещё", final:false, in:field)
@@ -34,7 +34,7 @@ import AppKit
         }
         for kind in 0..<8 {
             let field = Editor()
-            let draft = LiveDraft(initial: field.range)
+            let draft = LiveDraft(initial: field.range,wait:{_ in})
             for _ in 0..<2 { draft.receive("На встречу", final:false, in:field) }
             switch kind {
             case 0: field.view.setSelectedRange(field.initial)
@@ -57,7 +57,7 @@ import AppKit
             let field = Editor()
             field.canRevise = false
             field.hideCaret = hidden
-            let draft = LiveDraft(initial:field.range)
+            let draft = LiveDraft(initial:field.range,wait:{_ in})
             for _ in 0..<2 { draft.receive("На встречу", final:false, in:field) }
             field.check("")
             draft.receive("Навстречу!", final:true, in:field)
@@ -66,7 +66,7 @@ import AppKit
             precondition(field.committed == ["Навстречу!", " Дальше."])
         }
         let field = Editor()
-        let draft = LiveDraft(initial:field.range)
+        let draft = LiveDraft(initial:field.range,wait:{_ in})
         field.view.setSelectedRange(NSRange(location:0,length:2))
         draft.receive("Нет", final:true, in:field)
         precondition(draft.failure != nil && field.writes == 0)

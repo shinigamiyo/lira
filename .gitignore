@@ -19,6 +19,7 @@
 !/bridge.h
 !/speech.c
 !/keys.m
+!/audio.m
 !/build.sh
 !/Tests/
 !/ThirdParty/

@@ -3,7 +3,10 @@ import Foundation
 // All offsets refer to UTF-16 code units, as in macOS accessibility ranges.
 protocol DraftField: AnyObject {
     var range: NSRange? { get }
+    var characterCount: Int? { get }
     var canRevise: Bool { get }
+    var canRead: Bool { get }
+    var writeUnsupported: Bool { get }
     func problem() -> String?
     func read(_ span: NSRange) -> String?
     func select(_ span: NSRange) -> Bool
@@ -11,91 +14,299 @@ protocol DraftField: AnyObject {
     func sendFinal(_ value: String) -> Bool
 }
 
-final class LiveDraft {
-    private var previous = [String]()
-    private var confirmed = ""
-    private var expected: NSRange?
-    private var revisable: Bool?
-    private(set) var transcript = ""
-    private(set) var failure: String?
+extension DraftField {
+    var canRead: Bool { true }
+    var writeUnsupported: Bool { false }
+}
 
-    init(initial: NSRange?) { expected = initial }
+private struct Phrase {
+    let target: String
+    let final: Bool
+}
+
+// Owned by recognition. The record never depends on which updates a slow editor accepts.
+private struct Transcript {
+    private var previous: [Substring] = []
+    private(set) var text = ""
+
+    mutating func observe(_ raw: String, final: Bool) -> Phrase {
+        let words = raw.split(whereSeparator: { $0.isWhitespace })
+        let n = final ? words.count : zip(previous, words).prefix(while: ==).count
+        previous = final ? [] : words
+        let prefix = words.prefix(n).joined(separator:" ")
+        let target = (text.isEmpty || prefix.isEmpty ? "" : " ") + prefix
+        if final { text += target }
+        return Phrase(target:target, final:final)
+    }
+}
+
+struct DeliveryStatus: Equatable {
+    var failure: String?
+    var unverified = false
+    var remainderOffset: Int?
+
+    func remainder(in text: String) -> String? {
+        guard !unverified, let offset = remainderOffset, offset > 0, offset < text.utf16.count,
+              let start = String.Index(text.utf16.index(text.utf16.startIndex, offsetBy:offset), within:text)
+        else { return nil }
+        return String(text[start...])
+    }
+}
+
+// One owner per editor. The app always calls this on its private, serial typing queue.
+// The synchronous interface also lets tests use an isolated AppKit buffer on the main thread.
+final class LiveDraft {
+    private var expected: NSRange?
+    private var confirmed = ""
+    private var witness = "" // A short tail of *our own* previous finished text only.
+    private var completedLength = 0
+    private var revisable: Bool?
+    private var record = Transcript()
+    private(set) var status = DeliveryStatus()
+    private var missingPrefix: String?
+    private let wait: (TimeInterval) -> Void
+    private let delays = [0.0, 0.02, 0.04, 0.08, 0.16, 0.30]
+    // A reply may be late even when the editor already owns our write.
+    private var receiptDelays: [TimeInterval] { delays + [0.45,0.75] }
+    var failure: String? { status.failure }
+    var transcript: String { record.text }
+
+    init(initial: NSRange?, wait: @escaping (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)) {
+        expected = initial
+        self.wait = wait
+    }
 
     func receive(_ text: String, final: Bool, in field: DraftField) {
-        let words = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        let count = final ? words.count : zip(previous, words).prefix(while: ==).count
-        previous = final ? [] : words
-        let phrase = words.prefix(count).joined(separator:" ")
-        let target = (transcript.isEmpty || phrase.isEmpty ? "" : " ") + phrase
+        apply(record.observe(text, final:final), in:field)
+    }
 
-        // Final recognition continues even if the destination stopped accepting input.
-        defer {
-            if final {
-                transcript += target
-                confirmed = ""
+    fileprivate func apply(_ phrase: Phrase, in field: DraftField) {
+        let target = phrase.target
+        if failure != nil {
+            if phrase.final, let prefix = missingPrefix {
+                if target.utf16.starts(with:prefix.utf16) {
+                    status.remainderOffset = completedLength + prefix.utf16.count
+                }
+                missingPrefix = nil
             }
+            return
         }
-        guard failure == nil else { return }
-        // Never shrink a draft just because two unfinished hypotheses disagree.
-        if !final && (count == 0 || target.utf16.count <= confirmed.utf16.count) { return }
+        if !phrase.final && target.utf16.count <= confirmed.utf16.count { return }
         if target.isEmpty && confirmed.isEmpty { return }
-        if let issue = field.problem() { failure = issue; return }
-        let current = field.range
+        guard available(field) else { return }
+        let current = caret(in:field)
         guard (expected == nil || current == expected), (current?.length ?? 0) == 0 else {
-            failure = "Курсор сместился · текст в меню"
+            status.failure = "Курсор сместился · текст в меню"
             return
         }
         if revisable == nil { revisable = current != nil && field.canRevise }
-        if revisable == true, let caret = current {
-            guard revise(target, at:caret, in:field) else {
-                failure = "Проверьте ввод · текст в меню"
+        let live = revisable == true
+        if !live && !phrase.final { return }
+        if let position = current, field.canRead {
+            var result = reconcile(target, at:position, live:live, field:field)
+            // A field may advertise an unsupported setter. Switch to final-only typing
+            // only after an explicit rejection AND an unchanged, verified empty draft.
+            if live && result == .unchanged && confirmed.isEmpty && field.writeUnsupported {
+                revisable = false
+                if !phrase.final { return }
+                result = reconcile(target, at:position, live:false, field:field)
+            }
+            guard result == .applied else {
+                if status.failure == nil { status.failure = "Проверьте ввод · текст в меню" }
+                if result == .unchanged {
+                    if phrase.final {
+                        if target.utf16.starts(with:confirmed.utf16) {
+                            status.remainderOffset = completedLength + confirmed.utf16.count
+                        }
+                    } else { missingPrefix = confirmed }
+                }
                 return
             }
-        } else if final {
-            // No range editing here. Never replay a possibly accepted write.
-            guard field.sendFinal(target) else {
-                failure = "Ввод остановлен · текст в меню"
+        } else {
+            // Some editors offer keyboard entry only. Never replay a sent fragment.
+            guard !live && phrase.final, field.sendFinal(target) else {
+                status.failure = "Ввод остановлен · текст в меню"
                 return
             }
-            expected = current.map { NSRange(location:$0.location + target.utf16.count, length:0) }
+            status.unverified = true
+            expected = current.map { NSRange(location:$0.location + target.utf16.count,length:0) }
+        }
+        if phrase.final {
+            witness = String((witness + target).suffix(32))
+            completedLength += target.utf16.count
+            confirmed = ""
         }
     }
 
-    private func revise(_ target: String, at caret: NSRange, in field: DraftField) -> Bool {
-        let size = confirmed.utf16.count
-        guard caret.location >= size else { return false }
-        let owned = NSRange(location: caret.location - size, length: size)
-        func matches(_ text: String, _ range: NSRange) -> Bool {
-            range.length == 0 || field.read(range)?.utf16.elementsEqual(text.utf16) == true
-        }
-        guard matches(confirmed, owned) else { return false }
-        if target.utf16.elementsEqual(confirmed.utf16) { return true }
-
-        // Append when possible. A correction can select only this segment's
-        // verified characters, never the surrounding document or earlier phrases.
-        let append = target.utf16.starts(with: confirmed.utf16)
-        let edit = append ? caret : owned
-        let replacement = append ? String(decoding: target.utf16.dropFirst(size), as: UTF16.self) : target
-        if !append {
-            guard field.problem() == nil, field.range == caret, field.select(owned) else { return false }
-        }
-        guard field.problem() == nil, field.range == edit, matches(confirmed, owned),
-              field.range == edit, field.write(replacement) else {
-            // Undo only our selection on a rejected write, never undo the text.
-            if !append, field.problem() == nil, field.range == owned, matches(confirmed, owned) {
-                _ = field.select(caret)
-            }
-            return false
-        }
-
-        let updated = NSRange(location:owned.location, length:target.utf16.count)
-        let end = NSRange(location:NSMaxRange(updated), length:0)
-        guard field.problem() == nil, matches(target, updated) else { return false }
-        let inserted = NSRange(location:edit.location, length:replacement.utf16.count)
-        if inserted.length > 0, field.range == inserted, !field.select(end) { return false }
-        guard field.range == end else { return false }
-        expected = end
-        confirmed = target
+    private func available(_ field: DraftField) -> Bool {
+        if let issue = field.problem() { status.failure = issue; return false }
         return true
+    }
+
+    // Only missing information can be transient. A real movement isn't an invitation to follow it.
+    private func caret(in field: DraftField) -> NSRange? {
+        for delay in delays {
+            if delay > 0 { wait(delay); if !available(field) { break } }
+            if let range = field.range { return range }
+            if expected == nil { break }
+        }
+        return nil
+    }
+
+    private func matches(_ text: String, from start: Int, in field: DraftField) -> Bool {
+        guard start >= 0 else { return false }
+        return text.isEmpty || field.read(NSRange(location:start,length:text.utf16.count))?.utf16.elementsEqual(text.utf16) == true
+    }
+
+    private enum Receipt: Equatable { case applied, unchanged, uncertain }
+    private func reconcile(_ target: String, at caret: NSRange, live: Bool, field: DraftField,
+                           allowSuffix: Bool = true) -> Receipt {
+        let size = confirmed.utf16.count
+        let start = caret.location - size
+        let anchor = start - witness.utf16.count
+        let owned = NSRange(location:start,length:size)
+        guard anchor >= 0 else { return .uncertain }
+        let previous = witness + confirmed
+        func same(_ range: NSRange) -> Bool {
+            field.range == range && matches(previous, from:anchor, in:field) && field.range == range
+        }
+        var ready = false
+        for delay in delays {
+            if delay > 0 { wait(delay) }
+            guard available(field) else { return .uncertain }
+            if same(caret) { ready = true; break }
+            if let actual = field.range, actual != caret { return .uncertain }
+        }
+        guard ready else { return .uncertain }
+        if target.utf16.elementsEqual(confirmed.utf16) { return .applied }
+
+        let append = target.utf16.starts(with:confirmed.utf16)
+        let edit = append ? caret : owned
+        let replacement = append ? String(decoding:target.utf16.dropFirst(size),as:UTF16.self) : target
+        let count = field.characterCount
+        if !append {
+            // A selection setter can time out after taking effect, too.
+            guard live, available(field), field.range == caret else { return .uncertain }
+            _ = field.select(owned)
+            for delay in delays {
+                if delay > 0 { wait(delay) }
+                guard available(field) else { return .uncertain }
+                let actual = field.range
+                if actual == owned { break }
+                if let actual, actual != caret { return .uncertain }
+            }
+        }
+        guard available(field), same(edit), count == nil || field.characterCount == count, available(field), field.range == edit else {
+            if !append && available(field) && same(owned) { _ = field.select(caret) }
+            return .uncertain
+        }
+
+        // Even a reported failure can have changed the field. Read back before deciding.
+        if live { _ = field.write(replacement) } else { _ = field.sendFinal(replacement) }
+        let end = NSRange(location:start + target.utf16.count,length:0)
+        let inserted = NSRange(location:edit.location,length:replacement.utf16.count)
+        let desired = witness + target
+        let expectedCount = count.map { $0 - edit.length + replacement.utf16.count }
+        var partial: String?
+        var stable = 0
+        for delay in receiptDelays {
+            if delay > 0 { wait(delay) }
+            guard available(field) else { return .uncertain }
+            let now = field.range
+            let length = field.characterCount
+            let countOK = expectedCount == nil || length == expectedCount
+            if countOK, !(target.isEmpty && count == nil), matches(desired, from:anchor, in:field) {
+                if inserted.length > 0, now == inserted, field.range == inserted, available(field) {
+                    _ = field.select(end)
+                }
+                if field.range == end {
+                    expected = end
+                    confirmed = target
+                    return .applied
+                }
+            }
+
+            // Require a stable prefix and independently matching length and caret advance.
+            // A cursor alone cannot distinguish delayed updates from an unrelated edit.
+            var candidate: String?
+            if allowSuffix, let count, let length, let now, now.length == 0 {
+                let added = length - count + edit.length
+                if added > 0, added < replacement.utf16.count, now.location == edit.location + added,
+                   let edge = String.Index(replacement.utf16.index(replacement.utf16.startIndex,offsetBy:added),within:replacement) {
+                    let prefix = (append ? confirmed : "") + replacement[..<edge]
+                    if (append || !prefix.utf16.elementsEqual(confirmed.utf16)),
+                       matches(witness + prefix, from:anchor, in:field) { candidate = String(prefix) }
+                }
+            }
+            stable = candidate != nil && candidate == partial ? stable + 1 : 1
+            partial = candidate
+        }
+        guard available(field) else { return .uncertain }
+        if let prefix = partial, stable >= 2, let count,
+           field.characterCount == count + prefix.utf16.count - size {
+            let boundary = NSRange(location:start + prefix.utf16.count,length:0)
+            guard field.range == boundary, matches(witness + prefix, from:anchor, in:field) else { return .uncertain }
+            expected = boundary
+            confirmed = prefix
+            return reconcile(target, at:boundary, live:live, field:field, allowSuffix:false)
+        }
+        if let count, field.characterCount == count, same(edit) {
+            if !append && available(field) { _ = field.select(caret) }
+            return .unchanged
+        }
+        return .uncertain
+    }
+}
+
+// Main-thread input. Recognition owns the transcript, the worker owns the editor.
+// Only obsolete previews are skipped. A final segment is never superseded.
+final class DraftSession {
+    private let queue = DispatchQueue(label:"Lira.editor",qos:.userInitiated)
+    private let writer: LiveDraft
+    private let lock = NSLock()
+    private var revision = 0
+    private var writingSince: TimeInterval?
+    var pending: Bool {
+        lock.withLock {
+            guard let since = writingSince else { return false }
+            return ProcessInfo.processInfo.systemUptime - since > 0.4
+        }
+    }
+    private var cancelled = false
+    private var record = Transcript()
+    private let field: DraftField
+    private let notify: (DeliveryStatus) -> Void
+    var transcript: String { record.text }
+
+    init(field: DraftField, initial:NSRange?, notify: @escaping (DeliveryStatus) -> Void) {
+        self.field = field
+        self.writer = LiveDraft(initial:initial)
+        self.notify = notify
+    }
+
+    func receive(_ text:String, final:Bool) {
+        let phrase = record.observe(text, final:final)
+        let id = lock.withLock { revision += 1; return revision }
+        queue.async { [self] in
+            guard lock.withLock({ !cancelled && (phrase.final || revision == id) }) else { return }
+            lock.withLock { writingSince = ProcessInfo.processInfo.systemUptime }
+            defer { lock.withLock { writingSince = nil } }
+            let previous = writer.status
+            writer.apply(phrase, in:field)
+            let current = writer.status
+            if current != previous {
+                DispatchQueue.main.async { [self] in
+                    if lock.withLock({ !cancelled }) { notify(current) }
+                }
+            }
+        }
+    }
+
+    func cancel() { lock.withLock { cancelled = true } }
+    func drain(_ completion:@escaping (DeliveryStatus) -> Void) {
+        queue.async { [self] in
+            let value = writer.status
+            DispatchQueue.main.async { completion(value) }
+        }
     }
 }

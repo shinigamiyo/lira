@@ -30,30 +30,73 @@ import AppKit
         let input = Speech()
         let field = Editor()
         let draft = LiveDraft(initial:field.range)
-        var partials = 0
+        let long = CommandLine.arguments.contains("--long")
+        var remote: Fixture?
+        if CommandLine.arguments.contains("--external") {
+            guard AXIsProcessTrusted() else { print("SKIP: no Accessibility permission"); exit(77) }
+            let host = URL(fileURLWithPath:CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("check-host")
+            guard let fixture = try Fixture(host.path), fixture.canRevise, fixture.check("") else {
+                print("Missing child text view"); exit(1)
+            }
+            remote = fixture
+        }
+        let session = remote.map { DraftSession(field:$0,initial:$0.range,notify:{_ in}) }
+        defer {
+            if let remote, remote.child.isRunning { remote.child.terminate() }
+        }
+        var partials = 0, finals = 0, errors = 0
+        input.onDecodeError = { errors += 1 }
         input.onText = { _,text,final in
+            session?.receive(text,final:final)
             let before = field.writes
             draft.receive(text, final:final, in:field)
+            if final && !text.isEmpty { finals += 1 }
             if !final && before != field.writes { partials += 1 }
         }
         let chunk = AVAudioPCMBuffer(pcmFormat:data.processingFormat,frameCapacity:AVAudioFrameCount(rate/20))!
-        while data.framePosition < data.length {
-            try data.read(into:chunk,frameCount:chunk.frameCapacity)
-            if chunk.frameLength == 0 { break }
-            let frames = UnsafeBufferPointer(start:chunk.floatChannelData![0],count:Int(chunk.frameLength))
-            input.feed(Array(frames),rate)
-            try await Task.sleep(nanoseconds:50_000_000)
+        let began = ProcessInfo.processInfo.systemUptime
+        let repetitions = long ? 1 + 600 * rate / max(1,Int(data.length) + rate/2) : 1
+        var processed = 0
+        func send(_ frames: [Float]) async throws {
+            input.feed(frames,rate)
+            processed += frames.count
+            let delay = began + Double(processed)/Double(rate) - ProcessInfo.processInfo.systemUptime
+            if delay > 0 { try await Task.sleep(nanoseconds:UInt64(delay * 1e9)) }
+        }
+        for i in 0..<repetitions {
+            data.framePosition = 0
+            while data.framePosition < data.length {
+                try data.read(into:chunk,frameCount:chunk.frameCapacity)
+                if chunk.frameLength == 0 { break }
+                let frames = UnsafeBufferPointer(start:chunk.floatChannelData![0],count:Int(chunk.frameLength))
+                try await send(Array(frames))
+            }
+            if long {
+                try await send(Array(repeating:0,count:rate/2))
+                if (i+1).isMultiple(of:10) {
+                    print("Processed",processed/rate,"s",finals,"segments",partials,"live edits")
+                    fflush(stdout)
+                }
+            }
         }
         await withCheckedContinuation { (done:CheckedContinuation<Void,Never>) in
             input.flush { done.resume() }
         }
-        precondition(draft.failure == nil && !draft.transcript.isEmpty)
+        precondition(draft.failure == nil && !draft.transcript.isEmpty && errors == 0)
+        if long { precondition(processed >= 600 * rate && finals >= repetitions && partials > 0) }
+        print("Seconds:",processed/rate,"cycles:",repetitions,"finals:",finals,"decode errors:",errors)
         field.check(draft.transcript)
+        if let remote, let session {
+            let status = await withCheckedContinuation { result in session.drain { result.resume(returning:$0) } }
+            guard status.failure == nil, !status.unverified, draft.transcript == session.transcript,
+                  remote.check(draft.transcript) else { print("External field mismatch"); exit(1) }
+            print("External macOS field matched the entire transcript, markers intact")
+        }
         print(model?.name ?? "?", "AppKit OK, characters:",draft.transcript.count,"live writes:",partials)
     }
     static func main() async throws {
         guard CommandLine.arguments.count > 1 else {
-            print("Usage: bash Tests/check.sh path/to/mono.wav [--isolated | --download | --all] [--stream]")
+            print("Usage: bash Tests/check.sh path/to/mono.wav [--isolated | --download | --all] [--stream [--long] [--external]]")
             exit(2)
         }
         let catalog=SpeechModel.read(from:URL(fileURLWithPath:"Models.json"))
@@ -92,6 +135,8 @@ import AppKit
         precondition(library.ready && library.current?.id == catalog[0].id)
         try sample(library.current)
         try await playIfRequested(library.current)
+        // A long run exercises one model only. Never implicitly start a second soak test.
+        if CommandLine.arguments.contains("--long") { return }
         let tiny=catalog[2]
         let testFile=temp.appendingPathComponent("bad.txt")
         try Data([0,2,4,8]).write(to:testFile)

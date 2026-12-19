@@ -13,62 +13,156 @@ func frontmostWindowID(_ pid:pid_t)->CGWindowID? {
     return nil
 }
 
-// Audio capture stays on the main queue; model inference is serialized here.
-final class Speech {
-    let queue=inferenceQueue
-    var samples=[Float]()
-    var silence=0, index=0, rate=16000
-    var previewBusy=false, checkpoint=0
-    var voice=false
-    var onText:((Int,String,Bool)->Void)?
-    var level:CGFloat=0
+// The tap only copies the frames and transfers them to the session. A closed port
+// rejects late callbacks from a previous device, even after a successful restart.
+final class AudioPort {
+    private let stream: Speech
+    private let lock = NSLock()
+    private var closed = false
+    private var last: TimeInterval?
+    var lastFrame: TimeInterval? { lock.withLock { last } }
+    init(_ stream: Speech) { self.stream = stream }
 
-    func feed(_ chunk:[Float],_ hz:Int) {
-        rate=hz
-        let rms=sqrt(chunk.reduce(Float(0)){$0+$1*$1}/Float(max(1,chunk.count)))
-        level=CGFloat(min(25,3+sqrt(rms)*85))
-        samples += chunk
-        if rms>0.004 {silence=0;voice=true} else {silence += chunk.count}
-        if !voice {
-            if samples.count>hz/5 {samples.removeFirst(samples.count-hz/5)}
-            return
-        }
-        if (silence>hz/3 && samples.count>hz/2) ||
-            (samples.count>hz*10 && silence>hz/8) || samples.count>hz*22 {
-            flush()
-        } else if !previewBusy && samples.count-checkpoint >= hz*45/100 {
-            checkpoint=samples.count
-            previewBusy=true
-            submit(false)
+    func push(_ data: [Float], rate: Int) {
+        guard !data.isEmpty, rate > 0 else { return }
+        lock.withLock {
+            guard !closed else { return }
+            last = ProcessInfo.processInfo.systemUptime
+            stream.feed(data, rate)
         }
     }
 
-    func flush(completion:(()->Void)?=nil) {
-        if voice && samples.count>rate/10 {
+    func close() {
+        lock.withLock {
+            guard !closed else { return }
+            closed = true
+            stream.flush()
+        }
+    }
+}
+
+// Absence of callbacks is a fault. A healthy stream of silent samples isn't.
+struct InputHealth {
+    enum Action { case ok, waiting, restart, end }
+    private(set) var interrupted = false
+    private(set) var attempts = 0
+    private var since: TimeInterval
+    private var retryAt: TimeInterval?
+    private var healthySince: TimeInterval?
+    init(start: TimeInterval) { since = start }
+
+    mutating func check(now:TimeInterval, running:Bool, lastFrame:TimeInterval?) -> Action {
+        if let retryAt {
+            if now < retryAt { return .waiting }
+            self.retryAt = nil
+            attempts += 1
+            since = now
+            return .restart
+        }
+        if running && now - (lastFrame ?? since) < 2 {
+            if lastFrame != nil {
+                if healthySince == nil { healthySince = now }
+                if let healthySince, now - healthySince >= 5 { attempts = 0 }
+                return .ok
+            }
+            return interrupted ? .waiting : .ok
+        }
+        healthySince = nil
+        interrupted = true
+        guard attempts < 3 else { return .end }
+        retryAt = now + [0.5, 1, 2][attempts]
+        return .waiting
+    }
+}
+
+final class Speech {
+    typealias Decode = ([Float], Int) -> String?
+    private let audio = DispatchQueue(label:"Lira.audio",qos:.userInitiated)
+    private let decode: Decode
+    private let lock = NSLock()
+    private var cancelled = false
+    private var active: Bool { lock.withLock { !cancelled } }
+    private var samples = [Float]()
+    private var silence = 0, index = 0, rate = 16000
+    private var previewBusy = false, checkpoint = 0
+    private var voice = false
+    // Set on the main thread before feeding the first buffer. Callbacks run on main.
+    var onText: ((Int,String,Bool)->Void)?
+    var onLevel: ((CGFloat)->Void)?
+    var onDecodeError: (()->Void)?
+
+    init(decode: @escaping Decode = { data, hz in
+        guard let ptr = decodeAudio(data,Int32(data.count),Int32(hz)) else { return nil }
+        defer { free(ptr) }
+        return String(cString:ptr).trimmingCharacters(in:.whitespacesAndNewlines)
+    }) { self.decode = decode }
+
+    func cancel() { lock.withLock { cancelled = true } }
+
+    func feed(_ chunk:[Float], _ hz:Int) {
+        guard !chunk.isEmpty, hz > 0 else { return }
+        audio.async { [self] in
+            guard active else { return }
+            if rate != hz { finishSegment() }
+            rate = hz
+            let rms = sqrt(chunk.reduce(Float(0)) { $0 + $1*$1 } / Float(chunk.count))
+            let level = CGFloat(min(25,3+sqrt(rms)*85))
+            DispatchQueue.main.async { [self] in if active { onLevel?(level) } }
+            samples += chunk
+            if rms > 0.004 { silence = 0; voice = true } else { silence += chunk.count }
+            if !voice {
+                if samples.count > hz/5 { samples.removeFirst(samples.count - hz/5) }
+                return
+            }
+            if (silence > hz/3 && samples.count > hz/2) ||
+                (samples.count > hz*10 && silence > hz/8) || samples.count > hz*22 {
+                finishSegment()
+            } else if !previewBusy && samples.count - checkpoint >= hz*45/100 {
+                checkpoint = samples.count
+                previewBusy = true
+                submit(false)
+            }
+        }
+    }
+
+    func flush(completion:(()->Void)? = nil) {
+        audio.async { [self] in
+            finishSegment()
+            // The final decodes enqueue their callbacks on main before this barrier.
+            if let completion { inferenceQueue.async { DispatchQueue.main.async(execute:completion) } }
+        }
+    }
+
+    private func finishSegment() {
+        if voice && active {
             samples += [Float](repeating:0,count:rate/8)
             submit(true)
             index += 1
         }
-        checkpoint=0;voice=false;silence=0;samples=[]
-        if let completion {
-            queue.async { DispatchQueue.main.async(execute:completion) }
-        }
+        checkpoint = 0; voice = false; silence = 0; samples = []
     }
 
     private func submit(_ final:Bool) {
-        let data=samples,hz=rate,id=index
-        queue.async { [self] in
-            var text=""
-            if let ptr=decodeAudio(data,Int32(data.count),Int32(hz)) {
-                text=String(cString:ptr).trimmingCharacters(in:.whitespacesAndNewlines)
-                free(ptr)
+        let data = samples, hz = rate, id = index
+        inferenceQueue.async { [self] in
+            guard active else { return }
+            // Don't spend time decoding a preview after the pause is already known.
+            if !final && audio.sync(execute:{ id != index }) {
+                audio.async { self.previewBusy = false }
+                return
             }
-            DispatchQueue.main.async {
-                if !final {
-                    self.previewBusy=false
-                    guard id == self.index else { return } // A final result is already queued.
+            let text = decode(data,hz)
+            if !final {
+                let current = audio.sync { () -> Bool in
+                    previewBusy = false
+                    return index == id
                 }
-                self.onText?(id,text,final)
+                guard current else { return }
+            }
+            DispatchQueue.main.async { [self] in
+                guard active else { return }
+                if let text { onText?(id,text,final) }
+                else if final { onDecodeError?() }
             }
         }
     }
@@ -135,13 +229,69 @@ private func cursor(_ field: AXUIElement) -> NSRange? {
     return NSRange(location:r.location, length:r.length)
 }
 
-final class Destination: DraftField {
+// Only the explicitly supplied element is readable. This adapter does not search
+// for a window, access the pasteboard, emit keyboard events or read a whole document.
+class AXBuffer {
+    let input: AXUIElement?
+    var disabled: Bool { false }
+    init(input: AXUIElement?) {
+        self.input = input
+        if let input { AXUIElementSetMessagingTimeout(input,0.12) }
+    }
+    var range: NSRange? { input.flatMap(cursor) }
+    var characterCount: Int? {
+        guard let input, let count = attribute(input,kAXNumberOfCharactersAttribute) as? NSNumber,
+              count.intValue >= 0, count.intValue <= Int(Int32.max) else { return nil }
+        return count.intValue
+    }
+    var canRevise: Bool {
+        guard let input, writable(input,kAXSelectedTextRangeAttribute),
+              writable(input,kAXSelectedTextAttribute) else { return false }
+        return canRead
+    }
+    var canRead: Bool {
+        guard let input else { return false }
+        var names: CFArray?
+        guard AXUIElementCopyParameterizedAttributeNames(input,&names) == .success else { return false }
+        return (names as? [String])?.contains(kAXStringForRangeParameterizedAttribute) == true
+    }
+    private func axRange(_ span: NSRange) -> AXValue? {
+        var value = CFRange(location:span.location,length:span.length)
+        return AXValueCreate(.cfRange,&value)
+    }
+    func read(_ span: NSRange) -> String? {
+        guard let input, let value = axRange(span) else { return nil }
+        var result: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(input,kAXStringForRangeParameterizedAttribute as CFString,
+                                                         value,&result) == .success else { return nil }
+        return result as? String
+    }
+    func select(_ span: NSRange) -> Bool {
+        guard !disabled, let input, let value = axRange(span) else { return false }
+        return AXUIElementSetAttributeValue(input,kAXSelectedTextRangeAttribute as CFString,value) == .success
+    }
+    private(set) var writeUnsupported = false
+    func write(_ value: String) -> Bool {
+        writeUnsupported = false
+        guard !disabled, let input else { return false }
+        let result = AXUIElementSetAttributeValue(input,kAXSelectedTextAttribute as CFString,value as CFString)
+        writeUnsupported = result == .attributeUnsupported || result == .notImplemented
+        return result == .success
+    }
+}
+
+final class Destination: AXBuffer, DraftField {
+    override var disabled: Bool { changed }
     let pid: pid_t?
     let windowID: CGWindowID?
-    let draft: LiveDraft
-    private let input: AXUIElement?
+    let initial: NSRange?
     private let initialFocus: AXUIElement?
-    var changed = false
+    private let state = NSLock()
+    private var invalid = false
+    var changed: Bool {
+        get { state.withLock { invalid } }
+        set { state.withLock { invalid = invalid || newValue } }
+    }
 
     init(_ pid: pid_t?) {
         self.pid = pid
@@ -155,10 +305,12 @@ final class Destination: DraftField {
             focus = (appFocus as! AXUIElement)
         } else { focus = nil }
         initialFocus = focus
+        let input: AXUIElement?
         if let pid, let focus, !IsSecureEventInputEnabled(), !protectedFocus(focus) {
             input = focusedInput(focus,pid)
         } else { input = nil }
-        draft = LiveDraft(initial:input.flatMap(cursor))
+        initial = input.flatMap(cursor)
+        super.init(input:input)
     }
     func current() -> Bool {
         guard let pid else { return false }
@@ -176,7 +328,17 @@ final class Destination: DraftField {
               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
             return "Окно изменилось · текст в меню"
         }
-        guard !IsSecureEventInputEnabled(), let focus = focused(), !protectedFocus(focus) else {
+        guard !IsSecureEventInputEnabled() else { return "Защищённое поле · ввод остановлен" }
+        var result = focused()
+        if result == nil && !Thread.isMainThread {
+            for delay in [0.03,0.08,0.16] {
+                Thread.sleep(forTimeInterval:delay)
+                guard !changed, sameWindow(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { break }
+                result = focused()
+                if result != nil { break }
+            }
+        }
+        guard !changed, !IsSecureEventInputEnabled(), let focus = result, !protectedFocus(focus) else {
             return "Ввод недоступен · текст в меню"
         }
         guard let input, let initialFocus, CFEqual(initialFocus, focus),
@@ -188,38 +350,11 @@ final class Destination: DraftField {
         }
         return nil
     }
-    var range: NSRange? { input.flatMap(cursor) }
-    var canRevise: Bool {
-        guard let input, writable(input,kAXSelectedTextRangeAttribute),
-              writable(input,kAXSelectedTextAttribute) else { return false }
-        var names: CFArray?
-        guard AXUIElementCopyParameterizedAttributeNames(input,&names) == .success else { return false }
-        return (names as? [String])?.contains(kAXStringForRangeParameterizedAttribute) == true
-    }
-    private func axRange(_ span: NSRange) -> AXValue? {
-        var value = CFRange(location:span.location,length:span.length)
-        return AXValueCreate(.cfRange,&value)
-    }
-    func read(_ span: NSRange) -> String? {
-        guard let input, let value = axRange(span) else { return nil }
-        var result: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(input,kAXStringForRangeParameterizedAttribute as CFString,
-                                                         value,&result) == .success else { return nil }
-        return result as? String
-    }
-    func select(_ span: NSRange) -> Bool {
-        guard let input, let value = axRange(span) else { return false }
-        return AXUIElementSetAttributeValue(input,kAXSelectedTextRangeAttribute as CFString,value) == .success
-    }
-    func write(_ value: String) -> Bool {
-        guard let input else { return false }
-        return AXUIElementSetAttributeValue(input,kAXSelectedTextAttribute as CFString,value as CFString) == .success
-    }
     func sendFinal(_ text: String) -> Bool {
         guard let pid, problem() == nil, (range?.length ?? 0) == 0 else { return false }
         let source = CGEventSource(stateID:.privateState)
         for character in text {
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+            guard !changed, (range?.length ?? 0) == 0, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
                   !IsSecureEventInputEnabled(), let initialFocus, let now = focused(),
                   CFEqual(initialFocus,now), !secure(now),
                   let down = CGEvent(keyboardEventSource:source,virtualKey:0,keyDown:true),

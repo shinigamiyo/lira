@@ -3,8 +3,47 @@ import AVFoundation
 import SwiftUI
 import Carbon
 
+@MainActor final class Microphone {
+    private let stream: Speech
+    private var port: AudioPort?
+    private var engine: AVAudioEngine?
+    private var health = InputHealth(start:ProcessInfo.processInfo.systemUptime)
+    var interrupted: Bool { health.interrupted }
+
+    init(_ stream: Speech) { self.stream = stream }
+
+    func start() -> Bool {
+        let engine = AVAudioEngine(), port = AudioPort(stream)
+        guard startInput(engine,{ data, count, rate in
+            guard let data, count > 0 else { return }
+            port.push(Array(UnsafeBufferPointer(start:data,count:Int(count))),rate:Int(rate))
+        }) != 0 else { port.close(); return false }
+        self.engine = engine
+        self.port = port
+        return true
+    }
+
+    func poll(_ now:TimeInterval) -> InputHealth.Action {
+        let result = health.check(now:now,running:engine?.isRunning == true,lastFrame:port?.lastFrame)
+        if result == .restart {
+            stop()
+            _ = start()
+        }
+        return result
+    }
+
+    func stop() {
+        port?.close()
+        port = nil
+        if let engine { stopInput(engine) }
+        engine = nil
+    }
+}
+
 final class Meter: ObservableObject {
     @Published var text = ""
+    @Published var notice = ""
+    @Published var reconnecting = false
     @Published var bars = Array(repeating:CGFloat(3),count:25)
     @Published var seconds = 0
     var stop: ()->Void = {}
@@ -14,13 +53,17 @@ final class Meter: ObservableObject {
     let meter=Meter()
     let panel=NSPanel(contentRect:NSMakeRect(0,0,350,90),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
     let status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
-    var recorder:AVAudioEngine?
+    var recorder:Microphone?
+    var typing:DraftSession?
+    var delivery = DeliveryStatus()
+    var decodeGap = false
+    var remainder:String?
     var speech:Speech?
     var destination:Destination?
     var timer:Timer?
     let prefs=Preferences()
     var settingsWindow:NSWindow?
-    var last="" { didSet {prefs.hasLast = !last.isEmpty; prefs.lastMessage=""} }
+    var last="" { didSet {remainder = nil; prefs.hasLast = !last.isEmpty; prefs.lastMessage=""} }
     var ready:Bool {prefs.modelLoaded}
     var busy=false
     var hide:DispatchWorkItem?
@@ -28,6 +71,8 @@ final class Meter: ObservableObject {
     var activationObserver:NSObjectProtocol?
     var lastExternalPID:pid_t?
     func applicationDidFinishLaunching(_ notification:Notification){
+        // Applies only to this process. A stalled editor must not block capture setup.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(),0.20)
         prefs.onTheme = { [weak self] theme in
             self?.panel.appearance = theme.appearance
             self?.settingsWindow?.appearance = theme.appearance
@@ -95,6 +140,10 @@ final class Meter: ObservableObject {
             guard models.pending == nil else {return}
             self.prefs.refresh()
             if !models.ready {self.prefs.page = .engine}
+            // A readiness check with no names, utterances, audio or editor contents.
+            NSLog("Lira readiness model=%d mic=%d accessibility=%d typing=%d",
+                  models.ready ? 1 : 0, self.prefs.mic == .authorized ? 1 : 0,
+                  self.prefs.ax ? 1 : 0, self.prefs.sendKeys ? 1 : 0)
             if models.failed && models.ready {return}
             if self.recorder == nil && !self.busy {
                 self.show(models.ready ? (self.prefs.permitsInput ? "Готова к диктовке" : "Проверьте разрешения Lira") : "Выберите модель в настройках")
@@ -150,6 +199,7 @@ final class Meter: ObservableObject {
                 item.keyEquivalentModifierMask=[.control,.option]
             }
         } else {add(prefs.modelError ? "Нет модели" : "Загружаю модель…","cpu",nil)}
+        if remainder != nil && recorder == nil && !busy {add("Скопировать только остаток","doc.on.clipboard",#selector(copyRemainder))}
         if !last.isEmpty {add("Скопировать последний текст","doc.on.doc",#selector(copyLast))}
         menu.addItem(.separator())
         if recorder == nil && !busy {
@@ -218,17 +268,22 @@ final class Meter: ObservableObject {
     }
     @objc func quit(){NSApp.terminate(nil)}
     @objc func cancel(){finish(false)}
-    @objc func copyLast(){
-        guard !last.isEmpty else{return}
+    @objc func copyLast(){ copy(last, message:"Текст скопирован") }
+    @objc func copyRemainder(){
+        guard let remainder else {return}
+        copy(remainder, message:"Остаток скопирован")
+    }
+    private func copy(_ text:String, message:String){
+        guard !text.isEmpty else{return}
         NSPasteboard.general.clearContents()
-        let ok=NSPasteboard.general.setString(last,forType:.string)
-        prefs.lastMessage=ok ? "Текст скопирован" : "Не удалось скопировать"
+        let ok=NSPasteboard.general.setString(text,forType:.string)
+        prefs.lastMessage=ok ? message : "Не удалось скопировать"
         if recorder==nil && !busy && settingsWindow?.isKeyWindow != true {show(prefs.lastMessage)}
     }
     func applicationWillTerminate(_ notification:Notification){
         if let activationObserver {NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)}
         if AXIsProcessTrusted(){_ = bindMic(0)}
-        recorder?.inputNode.removeTap(onBus:0);recorder?.stop()
+        destination?.changed = true; typing?.cancel(); speech?.cancel(); recorder?.stop()
     }
     func show(_ title:String,_ auto:Bool=true){
         hide?.cancel()
@@ -261,71 +316,113 @@ final class Meter: ObservableObject {
         let frontPID=NSWorkspace.shared.frontmostApplication?.processIdentifier
         let ownPID=ProcessInfo.processInfo.processIdentifier
         let targetPID=frontPID==ownPID ? lastExternalPID : (frontPID ?? lastExternalPID)
-        let dest=Destination(targetPID)
-        let stream=Speech()
-        let engine=AVAudioEngine()
-        let input=engine.inputNode
-        let format=input.outputFormat(forBus:0)
-        guard format.sampleRate>0,format.channelCount>0,format.commonFormat == .pcmFormatFloat32 else{
-            show("Микрофон недоступен");return
+        let dest = Destination(targetPID)
+        let stream = Speech()
+        let mic = Microphone(stream)
+        let writer = DraftSession(field:dest,initial:dest.initial) { [weak self,weak stream] result in
+            guard let self,let stream,self.speech === stream else { return }
+            self.delivery = result
+            self.updateNotice()
         }
-        let rate=Int(format.sampleRate)
-        stream.onText={ [weak self,weak stream] _,text,final in
-            guard let self,let stream,self.speech===stream else{return}
-            dest.draft.receive(text, final:final, in:dest)
-            if final && !dest.draft.transcript.isEmpty {self.last=dest.draft.transcript}
-        }
-        input.installTap(onBus:0,bufferSize:AVAudioFrameCount(rate/20),format:nil){[weak self,weak stream] buffer,_ in
-            guard let ptr=buffer.floatChannelData?[0] else{return}
-            let samples=Array(UnsafeBufferPointer(start:ptr,count:Int(buffer.frameLength)))
-            DispatchQueue.main.async{
-                guard let self,let stream,self.speech===stream,self.recorder != nil else{return}
-                stream.feed(samples,rate)
-                self.meter.bars=Array(self.meter.bars.dropFirst())+[stream.level]
+        stream.onText = { [weak self,weak stream] _,text,final in
+            guard let self,let stream,self.speech === stream else { return }
+            writer.receive(text,final:final)
+            if final && !writer.transcript.isEmpty {
+                self.last = writer.transcript
+                self.remainder = self.delivery.remainder(in:self.last)
             }
         }
-        do {try engine.start()} catch {
-            input.removeTap(onBus:0);show("Не удалось начать запись");return
+        stream.onDecodeError = { [weak self,weak stream] in
+            guard let self,let stream,self.speech === stream else { return }
+            self.decodeGap = true
+            dest.changed = true
+            self.updateNotice()
         }
-        recorder=engine;speech=stream;destination=dest
-        status.button?.image=NSImage(systemSymbolName:"waveform.circle.fill",accessibilityDescription:"Идёт диктовка")
-        let begin=ProcessInfo.processInfo.systemUptime
-        meter.seconds=0
-        meter.bars=Array(repeating:3,count:25)
+        stream.onLevel = { [weak self,weak mic] level in
+            guard let self,let mic,self.recorder === mic else { return }
+            self.meter.bars = Array(self.meter.bars.dropFirst()) + [level]
+        }
+        guard mic.start() else { stream.cancel(); show("Микрофон недоступен"); return }
+        recorder = mic; speech = stream; destination = dest; typing = writer
+        delivery = DeliveryStatus()
+        decodeGap = false
+        meter.reconnecting = false
+        meter.notice = ""
+        status.button?.image = NSImage(systemSymbolName:"waveform.circle.fill",accessibilityDescription:"Идёт диктовка")
+        let begin = ProcessInfo.processInfo.systemUptime
+        meter.seconds = 0
+        meter.bars = Array(repeating:3,count:25)
         show("",false)
-        let tick=Timer(timeInterval:0.3,repeats:true){[weak self] _ in
+        let tick = Timer(timeInterval:0.3,repeats:true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self,let engine=self.recorder,let dest=self.destination else{return}
-                self.meter.seconds=Int(ProcessInfo.processInfo.systemUptime-begin)
-                if !dest.current() || !dest.sameWindow(){dest.changed=true}
-                if !engine.isRunning || self.meter.seconds>=300 {self.finish(true)}
+                guard let self,let mic = self.recorder,let dest = self.destination else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                self.meter.seconds = Int(now - begin)
+                if !dest.current() || !dest.sameWindow() { dest.changed = true }
+                let action = mic.poll(now)
+                if action == .end { self.finish(true); return }
+                self.meter.reconnecting = action != .ok
+                self.updateNotice()
             }
         }
-        timer=tick
+        timer = tick
         RunLoop.main.add(tick,forMode:.common)
     }
-    func finish(_ insert:Bool){
-        guard let engine=recorder,let stream=speech,let dest=destination else{return}
-        timer?.invalidate();timer=nil
-        engine.inputNode.removeTap(onBus:0);engine.stop();recorder=nil
-        let image=art("Face")
-        image.size=NSSize(width:15,height:16)
-        image.isTemplate=true
-        status.button?.image=image
-        guard insert else{
-            speech=nil;destination=nil;panel.orderOut(nil);prefs.models.resume();return
+
+    func updateNotice() {
+        guard let mic = recorder else { return }
+        let message: String
+        if meter.reconnecting { message = "Подключаю микрофон…" }
+        else if decodeGap { message = "Пропуск в речи. Печать на паузе" }
+        else if destination?.changed == true || delivery.failure != nil { message = "Печать остановлена. Запись идёт" }
+        else if typing?.pending == true { message = "Жду редактор. Запись идёт" }
+        else if mic.interrupted { message = "Запись идёт. Был перерыв" }
+        else if delivery.unverified { message = "Проверьте текст в поле" }
+        else { message = "" }
+        if meter.notice != message { meter.notice = message }
+
+    }
+
+    func finish(_ insert:Bool) {
+        guard let mic = recorder,let stream = speech,let writer = typing else { return }
+        timer?.invalidate(); timer = nil
+        if !insert {
+            destination?.changed = true
+            writer.cancel()
+            stream.cancel()
         }
-        busy=true
+        mic.stop()
+        recorder = nil
+        let image = art("Face")
+        image.size = NSSize(width:15,height:16)
+        image.isTemplate = true
+        status.button?.image = image
+        guard insert else {
+            speech = nil; destination = nil; typing = nil
+            panel.orderOut(nil)
+            prefs.models.resume()
+            return
+        }
+        busy = true
         show("Завершаю…",false)
-        stream.flush {
-            self.busy=false;self.speech=nil;self.destination=nil
-            self.prefs.models.resume()
-            let transcript=dest.draft.transcript.trimmingCharacters(in:.whitespacesAndNewlines)
-            if transcript.isEmpty {self.show("Не слышно речи")}
-            else {
-                self.last=transcript
-                if let reason=dest.draft.failure {self.show(reason)}
-                else {self.panel.orderOut(nil)}
+        let interrupted = mic.interrupted
+        stream.flush { [weak self] in
+            writer.drain { result in
+                guard let self else { return }
+                self.busy = false; self.speech = nil; self.destination = nil; self.typing = nil
+                self.prefs.models.resume()
+                let transcript = writer.transcript
+                if !transcript.isEmpty {
+                    self.last = transcript
+                    self.remainder = self.decodeGap ? nil : result.remainder(in:transcript)
+                }
+                if interrupted || self.decodeGap {
+                    self.show(transcript.isEmpty ? "Запись прервалась · нет текста" : "Был пропуск · проверьте текст в меню")
+                } else if transcript.isEmpty { self.show("Не слышно речи") }
+                else if self.remainder != nil { self.show("Остаток можно скопировать в меню") }
+                else if let reason = result.failure { self.show(reason) }
+                else if result.unverified { self.show("Проверьте поле · текст в меню") }
+                else { self.panel.orderOut(nil) }
             }
         }
     }
@@ -372,6 +469,10 @@ if CommandLine.arguments.contains("--preview"){
             }
         }
         try export(VoicePill(meter:Meter.sample(),prefs:prefs).frame(width:350,height:90),"Lira")
+        let warning = Meter.sample()
+        warning.seconds = 610
+        warning.notice = "Печать остановлена. Запись идёт"
+        try export(VoicePill(meter:warning,prefs:prefs).frame(width:350,height:90),"Recovery")
     }
     exit(0)
 }

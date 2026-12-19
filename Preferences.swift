@@ -176,16 +176,22 @@ struct VoicePill: View {
                     Image(systemName:"xmark").font(.system(size:11,weight:.semibold))
                         .frame(width:28,height:28).contentShape(Circle())
                 }.help("Остановить без обработки остатка").accessibilityLabel("Отменить диктовку")
-                Circle().fill(liveLight).frame(width:6,height:6)
+                Circle().fill(meter.reconnecting ? accent : liveLight).frame(width:6,height:6)
                     .overlay(Circle().strokeBorder(ink.opacity(dark ? 0 : 0.32),lineWidth:1))
-                    .accessibilityLabel("Запись")
-                HStack(spacing:2) {
-                    ForEach(0..<25,id:\.self) { i in
-                        RoundedRectangle(cornerRadius:0.9).fill(accent)
-                            .frame(width:2.5,height:meter.bars[i])
-                    }
-                }.frame(height:27).animation(reduce ? nil : .linear(duration:0.085),value:meter.bars)
-                    .accessibilityHidden(true)
+                    .accessibilityLabel(meter.reconnecting ? "Нет сигнала" : "Запись")
+                if !meter.notice.isEmpty {
+                    Text(meter.notice).lineLimit(2).multilineTextAlignment(.center)
+                        .font(.system(size:12,weight:.medium)).minimumScaleFactor(0.9)
+                        .frame(width:154,height:36)
+                } else {
+                    HStack(spacing:2) {
+                        ForEach(0..<25,id:\.self) { i in
+                            RoundedRectangle(cornerRadius:0.9).fill(accent)
+                                .frame(width:2.5,height:meter.bars[i])
+                        }
+                    }.frame(height:27).animation(reduce ? nil : .linear(duration:0.085),value:meter.bars)
+                        .accessibilityHidden(true)
+                }
                 if prefs.timerVisible {
                     Text(String(format:"%d:%02d",meter.seconds/60,meter.seconds%60))
                         .monospacedDigit().foregroundStyle(foreground.opacity(0.82))

@@ -10,6 +10,13 @@ final class Editor: DraftField {
     var reject = false, drop = false, keepSelected = false, hideCaret = false
     var committed = [String](), writes = 0
 
+    var staleReads = 0, hiddenReadsAfterWrite = 0
+    var writeUnsupported = false
+    var acceptButReportFailure = false
+    var takeOnce: Int?
+    var onWrite: (() -> Void)?
+    var characterCount: Int? { view.string.utf16.count }
+
     init() {
         view.string = before + after
         view.setSelectedRange(initial)
@@ -17,6 +24,7 @@ final class Editor: DraftField {
     var range: NSRange? { hideCaret ? nil : view.accessibilitySelectedTextRange() }
     func problem() -> String? { error }
     func read(_ span: NSRange) -> String? {
+        if staleReads > 0 { staleReads -= 1; return nil }
         guard readable && NSMaxRange(span) <= view.string.utf16.count else { return nil }
         return view.accessibilityString(for: span)
     }
@@ -30,9 +38,13 @@ final class Editor: DraftField {
         writes += 1
         if drop { return true }
         let old = view.selectedRange()
-        view.setAccessibilitySelectedText(value)
+        let actual = takeOnce.map { String(value.prefix($0)) } ?? value
+        takeOnce = nil
+        view.setAccessibilitySelectedText(actual)
+        staleReads = hiddenReadsAfterWrite
+        onWrite?()
         if keepSelected { view.setSelectedRange(NSRange(location: old.location, length: value.utf16.count)) }
-        return true
+        return !acceptButReportFailure
     }
     func sendFinal(_ value: String) -> Bool {
         committed.append(value)

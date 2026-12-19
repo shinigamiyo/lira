@@ -130,7 +130,7 @@
           <h1 id="main-title">Ты говоришь.<br><span class="logotype">Lira</span> печатает<span class="period">.</span><span class="caret"></span></h1>
           <p>Диктуй сообщения, письма и заметки на Mac. Текст появляется у курсора по мере речи или после паузы. Даже без интернета.</p>
           <div class="actions">
-            <a class="dark-button main-cta" href="https://github.com/shinigamiyo/lira/releases/download/v0.6.0-beta.2/Lira-0.6.0-beta.2-arm64.dmg" download aria-describedby="compatibility">
+            <a class="dark-button main-cta" href="https://github.com/shinigamiyo/lira/releases/download/v0.7.0-beta.1/Lira-0.7.0-beta.1-arm64.dmg" download aria-describedby="compatibility">
               <svg aria-hidden="true"><use href="#apple"/></svg>
               Скачать приложение
               <span class="download-mark"><svg aria-hidden="true"><use href="#download"/></svg></span>
@@ -140,7 +140,7 @@
             </a>
           </div>
           <div class="requirements" id="compatibility">
-            Бета · macOS 15.4+ · Apple Silicon<br>
+            <a href="https://github.com/shinigamiyo/lira/releases/tag/v0.7.0-beta.1" aria-label="Что нового в Lira 0.7.0-beta.1">0.7.0-beta.1</a> · macOS 15.4+ · Apple Silicon<br>
             macOS может заблокировать запуск · <a href="#mac">Установка</a>
           </div>
         </div>
@@ -309,9 +309,9 @@
       <div class="answers">
         <details id="mac">
           <summary>Как установить Lira на Mac?</summary>
-          <p>Для бета-версии 0.6.0-beta.2 нужен Mac с чипом Apple M1 или новее и macOS 15.4 или новее. На Mac с Intel она не работает.</p>
-          <p>У сборки только локальная подпись. Нет сертификата Developer ID и нотариальной проверки Apple. macOS может заблокировать запуск. В этом случае дождись проверенного выпуска или <a href="https://github.com/shinigamiyo/lira/tree/v0.6.0-beta.2#build">собери Lira из исходников</a>.</p>
-          <p><a href="https://github.com/shinigamiyo/lira/releases/download/v0.6.0-beta.2/Lira-0.6.0-beta.2-arm64.dmg" download>Скачай приложение</a>, сверь <a href="https://github.com/shinigamiyo/lira/releases/tag/v0.6.0-beta.2">контрольную сумму</a> и открой образ. Перетащи Lira в «Программы». После запуска выбери модель и проверь разрешения в настройках Lira.</p>
+          <p>Для бета-версии 0.7.0-beta.1 нужен Mac с чипом Apple M1 или новее и macOS 15.4 или новее. На Mac с Intel она не работает.</p>
+          <p>У сборки только локальная подпись. Нет сертификата Developer ID и нотариальной проверки Apple. macOS может заблокировать запуск. В этом случае дождись проверенного выпуска или <a href="https://github.com/shinigamiyo/lira/tree/v0.7.0-beta.1#build">собери Lira из исходников</a>.</p>
+          <p><a href="https://github.com/shinigamiyo/lira/releases/download/v0.7.0-beta.1/Lira-0.7.0-beta.1-arm64.dmg" download>Скачай приложение</a>, сверь <a href="https://github.com/shinigamiyo/lira/releases/tag/v0.7.0-beta.1">контрольную сумму</a> и открой образ. Перетащи Lira в «Программы». После запуска выбери модель и проверь разрешения в настройках Lira.</p>
         </details>
         <details id="model-info">
           <summary>Как Lira работает без интернета?</summary>
@@ -342,6 +342,11 @@
           <p>В совместимых полях Lira печатает по ходу речи и может уточнять свои слова. Если редактор не даёт проверить и исправить фрагмент, Lira вводит готовые фразы после паузы. Когда поле нельзя определить, полный текст можно скопировать через меню.</p>
         </details>
         <details>
+          <summary>Что делать, если текст перестал появляться?</summary>
+          <p>Посмотри на капсулу. Если видишь «Запись идёт», можешь продолжать говорить. Lira ждёт ответа редактора и проверяет, какие слова он принял. Если место вставки изменилось, печать остановится.</p>
+          <p>Заверши диктовку галочкой. Когда граница известна, в меню Lira появится «Скопировать только остаток». Для всей расшифровки выбери «Скопировать последний текст». Проверь, что уже есть в поле, перед вставкой.</p>
+        </details>
+        <details>
           <summary>Что будет, если я переключу окно?</summary>
           <p>Если Lira заметит смену окна, она остановит автоматический ввод. Закончи диктовку и выбери «Скопировать последний текст» в меню Lira. Уже напечатанные слова останутся в исходном поле.</p>
         </details>
@@ -351,7 +356,7 @@
         </details>
         <details>
           <summary>Сколько можно говорить подряд?</summary>
-          <p>Одна диктовка длится до пяти минут. После этого Lira закончит фразу. Чтобы продолжить, нажми клавишу микрофона ещё раз.</p>
+          <p>В этой бете сняли лимит в пять минут. Заверши диктовку, когда договоришь. Если микрофон отключится, Lira предупредит тебя и до трёх раз попробует подключиться снова. Слова во время перерыва могут потеряться.</p>
         </details>
       </div>
     </section>
