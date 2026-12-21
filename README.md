@@ -19,7 +19,7 @@
 
 Lira распознаёт речь на Mac. В совместимых полях слова появляются по ходу диктовки, в некоторых редакторах текст вставляется после паузы.
 
-**Бета 0.7.0-beta.2** · Apple Silicon (M1 и новее) · macOS 15.4+ · [Лицензия MIT](LICENSE)
+**Бета 0.7.0-beta.3** · Apple Silicon (M1 и новее) · macOS 15.4+ · [Лицензия MIT](LICENSE)
 
 <a id="install"></a>
 ## Первые слова
@@ -27,7 +27,7 @@ Lira распознаёт речь на Mac. В совместимых поля�
 > [!IMPORTANT]
 > Публичная бета для тестирования. У сборки локальная подпись без Developer ID. Нотариальная проверка Apple не выполнена. При проверке Gatekeeper отклонил приложение. Если macOS блокирует запуск, не отключай защиту. Можно [собрать Lira из исходников](#build) или дождаться проверенного выпуска. [Как macOS проверяет приложения](https://support.apple.com/102445).
 
-**[Скачать приложение для Apple Silicon](https://github.com/shinigamiyo/lira/releases/download/v0.7.0-beta.2/Lira-0.7.0-beta.2-arm64.dmg)** &nbsp; · &nbsp; [Что в выпуске](https://github.com/shinigamiyo/lira/releases/tag/v0.7.0-beta.2) &nbsp; · &nbsp; [Проверить файл](SECURITY.md#как-сверить-образ)
+**[Скачать приложение для Apple Silicon](https://github.com/shinigamiyo/lira/releases/download/v0.7.0-beta.3/Lira-0.7.0-beta.3-arm64.dmg)** &nbsp; · &nbsp; [Что в выпуске](https://github.com/shinigamiyo/lira/releases/tag/v0.7.0-beta.3) &nbsp; · &nbsp; [Проверить файл](SECURITY.md#как-сверить-образ)
 
 1. Сверь [контрольную сумму](SECURITY.md#как-сверить-образ), открой образ, перетащи Lira в «Программы» и запусти оттуда. Настройки откроются по значку в строке меню.
 2. В разделе **«Модели»** выбери модель и нажми **«Скачать»**. После проверки она включится сама. Если модель уже на Mac, нажми **«Включить»**.
@@ -112,7 +112,7 @@ flowchart TD
 Нужны Mac с Apple Silicon, Python 3.9+ и Xcode Command Line Tools со Swift 6. Установить инструменты можно командой `xcode-select --install`.
 
 ```sh
-git clone --branch v0.7.0-beta.2 --depth 1 https://github.com/shinigamiyo/lira.git
+git clone --branch v0.7.0-beta.3 --depth 1 https://github.com/shinigamiyo/lira.git
 cd lira
 bash build.sh
 ```
