@@ -15,6 +15,7 @@
 !/Models.json
 !/Live.swift
 !/Draft.swift
+!/Paste.swift
 !/api.h
 !/bridge.h
 !/speech.c

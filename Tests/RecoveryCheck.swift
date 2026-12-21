@@ -75,7 +75,6 @@ import AppKit
             let field = Editor()
             let draft = LiveDraft(initial:field.range,wait:{ _ in })
             field.reject = true
-            field.writeUnsupported = true
             draft.receive("Привет",final:false,in:field)
             draft.receive("Привет",final:false,in:field)
             field.reject = false

@@ -206,6 +206,9 @@ final class Meter: ObservableObject {
             if prefs.missing > 0 {add("Проверить разрешения…","lock.shield",#selector(showAccess))}
             let modelName = prefs.models.current?.name ?? "Выбрать модель…"
             add(modelName,"cpu",#selector(showModels))
+            let paste = add("Резервная вставка через буфер","doc.on.clipboard",#selector(togglePaste))
+            paste.state = UserDefaults.standard.bool(forKey:"disablePasteFallback") ? .off : .on
+            paste.toolTip = "Только если печать не сработала. История буфера может сохранить фразу."
             add("Настройки…","gearshape",#selector(showPreferences),",")
         }
         add("Завершить Lira","power",#selector(quit),"q")
@@ -213,6 +216,10 @@ final class Meter: ObservableObject {
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
         showPreferences()
         return false
+    }
+    @objc func togglePaste() {
+        let defaults = UserDefaults.standard
+        defaults.set(!defaults.bool(forKey:"disablePasteFallback"),forKey:"disablePasteFallback")
     }
     @objc func showModels(){prefs.page = .engine;showPreferences()}
     @objc func showAccess(){prefs.page = .access;showPreferences()}
@@ -378,6 +385,7 @@ final class Meter: ObservableObject {
         else if typing?.pending == true { message = "Жду редактор. Запись идёт" }
         else if mic.interrupted { message = "Запись идёт. Был перерыв" }
         else if delivery.unverified { message = "Проверьте текст в поле" }
+        else if delivery.finalOnly { message = "Ввод после паузы" }
         else { message = "" }
         if meter.notice != message { meter.notice = message }
 

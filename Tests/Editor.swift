@@ -11,7 +11,6 @@ final class Editor: DraftField {
     var committed = [String](), writes = 0
 
     var staleReads = 0, hiddenReadsAfterWrite = 0
-    var writeUnsupported = false
     var acceptButReportFailure = false
     var takeOnce: Int?
     var onKeyboard: (() -> Void)?
@@ -51,6 +50,15 @@ final class Editor: DraftField {
         onKeyboard?()
         committed.append(value)
         return write(value)
+    }
+    var allowPaste = false, ignorePaste = false
+    var pastes = 0, restored = 0
+    var canPaste: Bool { allowPaste }
+    func beginPaste(_ text:String, valid: () -> Bool) -> (() -> Void)? {
+        guard allowPaste, valid() else { return nil }
+        pastes += 1
+        if !ignorePaste { drop = false; _ = write(text) }
+        return { self.restored += 1 }
     }
     func check(_ inside: String) {
         precondition(view.string == before + inside + after, view.string)

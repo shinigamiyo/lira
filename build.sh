@@ -24,7 +24,7 @@ cp Models.json web/Lira.html "$app/Resources/"
 xcrun clang -target "$target" -O3 -c speech.c -o "$stage/speech.o"
 xcrun clang -target "$target" -fobjc-arc -O2 -c keys.m -o "$stage/keys.o"
 xcrun clang -target "$target" -fobjc-arc -O2 -c audio.m -o "$stage/audio.o"
-compile_swift -O -file-prefix-map "$PWD"=. main.swift Live.swift Draft.swift Models.swift Preferences.swift \
+compile_swift -O -file-prefix-map "$PWD"=. main.swift Live.swift Paste.swift Draft.swift Models.swift Preferences.swift \
   "$stage/speech.o" "$stage/keys.o" "$stage/audio.o" -framework IOKit -L"$app/Frameworks" \
   -lsherpa-onnx-c-api -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$app/MacOS/Lira"
 identity="${LIRA_SIGN_IDENTITY:--}"

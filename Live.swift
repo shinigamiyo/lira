@@ -270,12 +270,9 @@ class AXBuffer {
         guard !disabled, let input, let value = axRange(span) else { return false }
         return AXUIElementSetAttributeValue(input,kAXSelectedTextRangeAttribute as CFString,value) == .success
     }
-    private(set) var writeUnsupported = false
     func write(_ value: String) -> Bool {
-        writeUnsupported = false
         guard !disabled, let input else { return false }
         let result = AXUIElementSetAttributeValue(input,kAXSelectedTextAttribute as CFString,value as CFString)
-        writeUnsupported = result == .attributeUnsupported || result == .notImplemented
         return result == .success
     }
 }
@@ -350,6 +347,28 @@ final class Destination: AXBuffer, DraftField {
         }
         return nil
     }
+    var canPaste: Bool {
+        guard !UserDefaults.standard.bool(forKey:"disablePasteFallback"),
+              let input, let role = attribute(input,kAXRoleAttribute) as? String else { return false }
+        return [kAXTextAreaRole,kAXTextFieldRole,kAXComboBoxRole].contains(role)
+    }
+    func beginPaste(_ text:String, valid: () -> Bool) -> (() -> Void)? {
+        guard let pid, canPaste, valid(), problem() == nil,
+              let source = CGEventSource(stateID:.privateState),
+              let down = CGEvent(keyboardEventSource:source,virtualKey:CGKeyCode(kVK_ANSI_V),keyDown:true),
+              let up = CGEvent(keyboardEventSource:source,virtualKey:CGKeyCode(kVK_ANSI_V),keyDown:false),
+              let lease = PasteLease(text,on:.general) else { return nil }
+        guard valid(), range?.length == 0, problem() == nil, lease.active else {
+            lease.finish()
+            return nil
+        }
+        for event in [down,up] {
+            event.flags = .maskCommand
+            event.postToPid(pid)
+        }
+        return { lease.finish() }
+    }
+
     func sendFinal(_ text: String) -> Bool {
         guard let pid, problem() == nil, (range?.length ?? 0) == 0 else { return false }
         let source = CGEventSource(stateID:.privateState)

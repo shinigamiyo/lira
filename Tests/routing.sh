@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/toolchain.sh
+compile_swift Draft.swift Tests/Editor.swift Tests/RoutingCheck.swift -o "$work/check-routing"
+"$work/check-routing"
+compile_swift Paste.swift Tests/PasteCheck.swift -o "$work/check-paste"
+"$work/check-paste"

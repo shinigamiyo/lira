@@ -6,17 +6,19 @@ protocol DraftField: AnyObject {
     var characterCount: Int? { get }
     var canRevise: Bool { get }
     var canRead: Bool { get }
-    var writeUnsupported: Bool { get }
     func problem() -> String?
     func read(_ span: NSRange) -> String?
     func select(_ span: NSRange) -> Bool
     func write(_ value: String) -> Bool
     func sendFinal(_ value: String) -> Bool
+    var canPaste: Bool { get }
+    func beginPaste(_ text: String, valid: () -> Bool) -> (() -> Void)?
 }
 
 extension DraftField {
+    var canPaste: Bool { false }
+    func beginPaste(_ text: String, valid: () -> Bool) -> (() -> Void)? { nil }
     var canRead: Bool { true }
-    var writeUnsupported: Bool { false }
 }
 
 private struct Phrase {
@@ -43,6 +45,7 @@ private struct Transcript {
 struct DeliveryStatus: Equatable {
     var failure: String?
     var unverified = false
+    var finalOnly = false
     var remainderOffset: Int?
 
     func remainder(in text: String) -> String? {
@@ -60,8 +63,26 @@ final class LiveDraft {
     private var confirmed = ""
     private var witness = "" // A short tail of *our own* previous finished text only.
     private var completedLength = 0
-    private var revisable: Bool?
-    private var fallbackCount: Int?
+    private enum Route { case direct, keyboard, paste }
+    private var route: Route?
+    // Compare a small neighbourhood, never the entire document. Nothing is persisted.
+    private struct Anchor: Equatable {
+        let count: Int
+        let span: NSRange
+        let text: String
+        init?(_ field: DraftField, _ caret: NSRange) {
+            guard let n = field.characterCount, caret.location <= n, caret.length == 0 else { return nil }
+            count = n
+            let start = max(0,caret.location - 16)
+            span = NSRange(location:start,length:min(n,caret.location + 16) - start)
+            guard let sample = n == 0 ? "" : field.read(span), sample.utf16.count == span.length else { return nil }
+            text = sample
+        }
+        static func == (lhs:Anchor,rhs:Anchor) -> Bool {
+            lhs.count == rhs.count && lhs.span == rhs.span && lhs.text.utf16.elementsEqual(rhs.text.utf16)
+        }
+    }
+    private var fallback: Anchor?
     private var record = Transcript()
     private(set) var status = DeliveryStatus()
     private var missingPrefix: String?
@@ -100,29 +121,36 @@ final class LiveDraft {
             status.failure = "Курсор сместился · текст в меню"
             return
         }
-        if revisable == nil { revisable = current != nil && field.canRevise }
-        let live = revisable == true
-        if !live && !phrase.final { return }
+        if route == nil { route = current != nil && field.canRevise ? .direct : .keyboard }
+        status.finalOnly = route != .direct
+        if status.finalOnly && !phrase.final { return }
+        guard status.failure == nil else { return }
         if let position = current, field.canRead {
-            let baseline = field.characterCount
-            if let fallbackCount, baseline != fallbackCount {
+            let baseline = confirmed.isEmpty ? Anchor(field,position) : nil
+            if let fallback, baseline != fallback {
                 status.failure = "Поле изменилось · текст в меню"
                 return
             }
-            var result = reconcile(target, at:position, live:live, field:field)
-            // A setter may report success without writing. Only the first untouched
-            // draft can switch routes after the entire receipt window has elapsed.
-            if live && result == .unchanged && confirmed.isEmpty &&
-               (completedLength == 0 || field.writeUnsupported),
-               let baseline, field.characterCount == baseline, field.range == position,
-               available(field) {
-                revisable = false
+            var result: Receipt = .uncertain
+            while let mode = route {
+                result = reconcile(target, at:position, live:mode == .direct, field:field)
+                guard result == .unchanged, confirmed.isEmpty, let baseline,
+                      field.range == position, Anchor(field,position) == baseline,
+                      available(field) else { break }
+                switch mode {
+                case .direct:
+                    route = .keyboard
+                case .keyboard where field.canPaste:
+                    route = .paste
+                default: break
+                }
+                if route == mode { break }
                 expected = position
-                fallbackCount = baseline
+                fallback = baseline
+                status.finalOnly = true
                 if !phrase.final { return }
-                result = reconcile(target, at:position, live:false, field:field)
             }
-            fallbackCount = nil
+            fallback = nil
             guard result == .applied else {
                 if status.failure == nil { status.failure = "Проверьте ввод · текст в меню" }
                 if result == .unchanged {
@@ -135,12 +163,12 @@ final class LiveDraft {
                 return
             }
         } else {
-            guard fallbackCount == nil else {
+            guard fallback == nil, route != .paste else {
                 status.failure = "Проверьте ввод · текст в меню"
                 return
             }
             // Some editors offer keyboard entry only. Never replay a sent fragment.
-            guard !live && phrase.final, field.sendFinal(target) else {
+            guard route == .keyboard && phrase.final, field.sendFinal(target) else {
                 status.failure = "Ввод остановлен · текст в меню"
                 return
             }
@@ -200,7 +228,7 @@ final class LiveDraft {
         let edit = append ? caret : owned
         let replacement = append ? String(decoding:target.utf16.dropFirst(size),as:UTF16.self) : target
         let count = field.characterCount
-        if let fallbackCount, count != fallbackCount { return .uncertain }
+        if let fallback, Anchor(field,caret) != fallback { return .uncertain }
         // Some contenteditable fields expose a solitary line break until the first edit.
         let emptyLine = count == 1 && edit.location == 0 && edit.length == 0 &&
             field.read(NSRange(location:0,length:1)) == "\n"
@@ -222,8 +250,22 @@ final class LiveDraft {
         }
 
         // Even a reported failure can have changed the field. Read back before deciding.
-        if live { _ = field.write(replacement) } else { _ = field.sendFinal(replacement) }
-        fallbackCount = nil
+        var restore: (() -> Void)?
+        defer { restore?() }
+        if live {
+            _ = field.write(replacement)
+        } else if route == .paste {
+            guard append, field.canPaste, let before = Anchor(field,edit),
+                  fallback == nil || fallback == before else { return .uncertain }
+            restore = field.beginPaste(replacement) {
+                available(field) && same(edit) && Anchor(field,edit) == before && available(field)
+            }
+            guard restore != nil else { return .uncertain }
+        } else {
+            guard fallback == nil || Anchor(field,edit) == fallback else { return .uncertain }
+            _ = field.sendFinal(replacement)
+        }
+        fallback = nil
         let end = NSRange(location:start + target.utf16.count,length:0)
         let inserted = NSRange(location:edit.location,length:replacement.utf16.count)
         let desired = witness + target
@@ -251,7 +293,7 @@ final class LiveDraft {
             // Require a stable prefix and independently matching length and caret advance.
             // A cursor alone cannot distinguish delayed updates from an unrelated edit.
             var candidate: String?
-            if allowSuffix, let count, let length, let now, now.length == 0 {
+            if route != .paste, allowSuffix, let count, let length, let now, now.length == 0 {
                 let added = length - count + edit.length
                 if added > 0, added < replacement.utf16.count, now.location == edit.location + added,
                    let edge = String.Index(replacement.utf16.index(replacement.utf16.startIndex,offsetBy:added),within:replacement) {
