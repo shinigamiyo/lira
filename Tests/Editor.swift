@@ -14,6 +14,7 @@ final class Editor: DraftField {
     var writeUnsupported = false
     var acceptButReportFailure = false
     var takeOnce: Int?
+    var onKeyboard: (() -> Void)?
     var onWrite: (() -> Void)?
     var characterCount: Int? { view.string.utf16.count }
 
@@ -47,6 +48,7 @@ final class Editor: DraftField {
         return !acceptButReportFailure
     }
     func sendFinal(_ value: String) -> Bool {
+        onKeyboard?()
         committed.append(value)
         return write(value)
     }

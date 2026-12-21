@@ -61,6 +61,7 @@ final class LiveDraft {
     private var witness = "" // A short tail of *our own* previous finished text only.
     private var completedLength = 0
     private var revisable: Bool?
+    private var fallbackCount: Int?
     private var record = Transcript()
     private(set) var status = DeliveryStatus()
     private var missingPrefix: String?
@@ -103,14 +104,25 @@ final class LiveDraft {
         let live = revisable == true
         if !live && !phrase.final { return }
         if let position = current, field.canRead {
+            let baseline = field.characterCount
+            if let fallbackCount, baseline != fallbackCount {
+                status.failure = "Поле изменилось · текст в меню"
+                return
+            }
             var result = reconcile(target, at:position, live:live, field:field)
-            // A field may advertise an unsupported setter. Switch to final-only typing
-            // only after an explicit rejection AND an unchanged, verified empty draft.
-            if live && result == .unchanged && confirmed.isEmpty && field.writeUnsupported {
+            // A setter may report success without writing. Only the first untouched
+            // draft can switch routes after the entire receipt window has elapsed.
+            if live && result == .unchanged && confirmed.isEmpty &&
+               (completedLength == 0 || field.writeUnsupported),
+               let baseline, field.characterCount == baseline, field.range == position,
+               available(field) {
                 revisable = false
+                expected = position
+                fallbackCount = baseline
                 if !phrase.final { return }
                 result = reconcile(target, at:position, live:false, field:field)
             }
+            fallbackCount = nil
             guard result == .applied else {
                 if status.failure == nil { status.failure = "Проверьте ввод · текст в меню" }
                 if result == .unchanged {
@@ -123,6 +135,10 @@ final class LiveDraft {
                 return
             }
         } else {
+            guard fallbackCount == nil else {
+                status.failure = "Проверьте ввод · текст в меню"
+                return
+            }
             // Some editors offer keyboard entry only. Never replay a sent fragment.
             guard !live && phrase.final, field.sendFinal(target) else {
                 status.failure = "Ввод остановлен · текст в меню"
@@ -184,6 +200,10 @@ final class LiveDraft {
         let edit = append ? caret : owned
         let replacement = append ? String(decoding:target.utf16.dropFirst(size),as:UTF16.self) : target
         let count = field.characterCount
+        if let fallbackCount, count != fallbackCount { return .uncertain }
+        // Some contenteditable fields expose a solitary line break until the first edit.
+        let emptyLine = count == 1 && edit.location == 0 && edit.length == 0 &&
+            field.read(NSRange(location:0,length:1)) == "\n"
         if !append {
             // A selection setter can time out after taking effect, too.
             guard live, available(field), field.range == caret else { return .uncertain }
@@ -203,6 +223,7 @@ final class LiveDraft {
 
         // Even a reported failure can have changed the field. Read back before deciding.
         if live { _ = field.write(replacement) } else { _ = field.sendFinal(replacement) }
+        fallbackCount = nil
         let end = NSRange(location:start + target.utf16.count,length:0)
         let inserted = NSRange(location:edit.location,length:replacement.utf16.count)
         let desired = witness + target
@@ -214,7 +235,8 @@ final class LiveDraft {
             guard available(field) else { return .uncertain }
             let now = field.range
             let length = field.characterCount
-            let countOK = expectedCount == nil || length == expectedCount
+            let countOK = expectedCount == nil || length == expectedCount ||
+                (emptyLine && length == target.utf16.count && now == end)
             if countOK, !(target.isEmpty && count == nil), matches(desired, from:anchor, in:field) {
                 if inserted.length > 0, now == inserted, field.range == inserted, available(field) {
                     _ = field.select(end)

@@ -93,6 +93,40 @@ import AppKit
                 failed.append("focus change after partial")
             }
         }
+        for mode in ["final","partial","late","changed"] {
+            let field = Editor()
+            let draft = LiveDraft(initial:field.range,wait:{_ in})
+            field.drop = true
+            field.onKeyboard = { field.drop = false; field.onKeyboard = nil }
+            if mode != "final" {
+                for _ in 0..<2 { draft.receive("Тест",final:false,in:field) }
+                if mode == "late" {
+                    field.view.string += "!"
+                    field.view.setSelectedRange(field.initial)
+                }
+                if mode == "changed" { field.error = "Смена поля" }
+            }
+            draft.receive("Тест.",final:true,in:field)
+            if mode == "late" || mode == "changed" {
+                if !field.committed.isEmpty || draft.failure == nil { failed.append(mode) }
+            } else if field.committed != ["Тест."] || draft.failure != nil ||
+                      field.view.string != field.before+"Тест."+field.after { failed.append(mode) }
+            field.onKeyboard = nil
+        }
+        do {
+            let field = Editor()
+            field.view.string = "\n"
+            field.view.setSelectedRange(NSRange(location:0,length:0))
+            field.onWrite = {
+                field.view.string = "Тест"
+                field.view.setSelectedRange(NSRange(location:4,length:0))
+                field.onWrite = nil
+            }
+            let draft = LiveDraft(initial:field.range,wait:{_ in})
+            draft.receive("Тест",final:true,in:field)
+            draft.receive("ещё",final:true,in:field)
+            if draft.failure != nil || field.view.string != "Тест ещё" { failed.append("empty line") }
+        }
         if !failed.isEmpty { print("FAIL:",failed); exit(1) }
         print("Late, ambiguous, partial, ignored, manual edit and control cases passed")
     }
