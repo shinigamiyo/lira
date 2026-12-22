@@ -543,3 +543,14 @@ footer .wrap{padding:40px 0 48px;display:flex;gap:28px;align-items:center;border
 }
 html.still{scroll-behavior:auto}
 .still *,.still *::before,.still *::after{transition:none!important;animation:none!important}
+
+/* Dictation preview */
+.desktop .mini-pill{width:min(92%,402px);height:64px;gap:12px;padding:8px 12px}
+.meter-stack{display:grid;justify-items:center;gap:2px}
+.meter-stack time{font-size:12px;font-variant-numeric:tabular-nums}
+.meter-stack time:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#c0ff3d;box-shadow:0 0 0 1px #0a131f33;margin-right:5px;vertical-align:middle}
+.mini-pill .meter-stack .levels{height:19px;gap:2px}
+.mini-pill .meter-stack .levels i{width:3px}
+.pill-words{flex:1;text-align:left;border-left:1px solid #7996b055;padding-left:12px;font-size:15px;font-weight:500;line-height:1.28}
+.desktop .tick,.desktop .mini-pill>svg{flex-shrink:0}
+@media(max-width:600px){.desktop .mini-pill{height:52px;gap:7px;padding:6px 8px}.pill-words{font-size:clamp(10px,3.1vw,14px);padding-left:7px}.mini-pill .meter-stack .levels i{width:2px}.meter-stack time{font-size:11px}}

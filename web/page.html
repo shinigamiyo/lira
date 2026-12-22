@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#030609">
   <title>Lira · Голосовой ввод для Mac</title>
-  <meta name="description" content="Диктуй в чатах, письмах и заметках на Mac. Lira печатает у курсора во время речи. Выбери одну из шести локальных моделей Parakeet и Whisper.">
+  <meta name="description" content="Диктуй в чатах, письмах и заметках на Mac. После остановки Lira вставляет весь текст у курсора. Выбери одну из шести локальных моделей Parakeet и Whisper.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:title" content="Ты говоришь. Lira печатает.">
@@ -61,7 +61,7 @@
       <div class="scene wrap">
         <div class="hero-copy">
           <h1 id="main-title">Ты говоришь.<br><span class="logotype">Lira</span> печатает<span class="period">.</span><span class="caret"></span></h1>
-          <p>Диктуй сообщения, письма и заметки на Mac. Текст появляется у курсора по мере речи или после паузы. Даже без интернета.</p>
+          <p>Диктуй сообщения, письма и заметки на Mac. Закончи диктовку, и Lira вставит весь текст у курсора. Даже без интернета.</p>
           <div class="actions">
             <a class="dark-button main-cta" href="{{DMG}}" download aria-describedby="compatibility">
               <svg><use href="#apple"/></svg>
@@ -108,7 +108,7 @@
           <button type="button" aria-pressed="false" data-example="email" aria-controls="app-window"><svg><use href="#mail"/></svg>Письмо</button>
           <button type="button" aria-pressed="false" data-example="notes" aria-controls="app-window"><svg><use href="#note"/></svg>Заметка</button>
         </div>
-        <p class="caption"><svg><use href="#mic-off"/></svg>Демо без доступа к микрофону</p>
+        <p class="caption"><svg><use href="#mic-off"/></svg>Демо живой печати без микрофона</p>
       </div>
       <div class="demo-stage">
         <div class="mock" data-scene="chat" role="group" aria-label="Пример диктовки на MacBook">
@@ -183,13 +183,13 @@
       <div class="wrap studio-grid">
         <div class="copy">
           <h2 id="studio-heading">Капсула <br>по вкусу<span>.</span></h2>
-          <p>Выбери светлую или тёмную капсулу. Поставь её сверху или снизу. Волна движется в такт твоему голосу.</p>
+          <p>Последние слова видны в двух строках рядом с волной и таймером. Выбери тему и положение капсулы.</p>
         </div>
         <div class="console">
           <div class="desktop" data-pos="bottom">
             <div class="dusk"></div>
             <div class="fake-bar"><img src="/assets/lira.svg" alt="" width="22" height="22"><span>Lira</span><span class="clock">10:24</span></div>
-            <div class="mini-pill" aria-hidden="true"><svg><use href="#cross"/></svg><i class="record-dot"></i><span class="levels" data-bars="25"></span><time>0:08</time><span class="tick"><svg><use href="#ok"/></svg></span></div>
+            <div class="mini-pill" aria-hidden="true"><svg><use href="#cross"/></svg><span class="meter-stack"><span class="levels" data-bars="9"></span><time>0:08</time></span><span class="pill-words">Давай обсудим план<br>на завтра.</span><span class="tick"><svg><use href="#ok"/></svg></span></div>
           </div>
           <div class="panel">
             <div class="choices" role="group" aria-label="Расположение капсулы">
@@ -266,14 +266,14 @@
           <p>Микрофон нужен для записи речи. Чтобы Lira могла печатать в другом приложении и видеть активное поле, macOS запрашивает доступ к управлению Mac. Проверить каждый доступ можно в разделе «Разрешения».</p>
         </details>
         <details>
-          <summary>Почему слова иногда появляются после паузы?</summary>
-          <p>В совместимых полях Lira печатает по ходу речи и может уточнять свои слова. Если редактор не даёт проверить и исправить фрагмент, Lira вводит готовые фразы после паузы. Когда поле нельзя определить, полный текст можно скопировать через меню.</p>
-          <p>Если редактор пропустил и прямой ввод, и нажатия клавиш, Lira проверяет поле и может вставить фразу через ⌘V. Затем она возвращает прежнее содержимое буфера, если ты ничего нового не скопировал. Менеджеры буфера могут сохранить фразу. В меню Lira можно отключить «Резервную вставку через буфер».</p>
+          <summary>Когда текст появится в поле?</summary>
+          <p>Пока ты говоришь, последние слова видны в капсуле. Нажми галочку или повтори сочетание клавиш. Lira вставит всю диктовку за один раз. Чтобы слова появлялись прямо в поле во время речи, включи «Живую печать» в меню Lira.</p>
+          <p>Для вставки через ⌘V Lira временно использует буфер и возвращает его содержимое, если ты ничего нового не скопировал. Менеджеры буфера могут сохранить текст. Опцию «Вставка через буфер после остановки» можно отключить в меню.</p>
         </details>
         <details>
-          <summary>Что делать, если текст перестал появляться?</summary>
-          <p>Посмотри на капсулу. Если видишь «Запись идёт», можешь продолжать говорить. Lira ждёт ответа редактора и проверяет, какие слова он принял. Если место вставки изменилось, печать остановится.</p>
-          <p>Заверши диктовку галочкой. Когда граница известна, в меню Lira появится «Скопировать только остаток». Для всей расшифровки выбери «Скопировать последний текст». Проверь, что уже есть в поле, перед вставкой.</p>
+          <summary>Работает ли Lira в OpenBot и Codex?</summary>
+          <p>В этой бете добавили поддержку приложений на Electron, включая OpenBot и Codex. Поставь курсор в поле сообщения и оставь окно активным до конца диктовки. Отправляешь сообщение ты сам.</p>
+          <p>Если редактор не дал определить поле, проверь, что уже вставилось, и выбери «Скопировать последний текст» в меню Lira.</p>
         </details>
         <details>
           <summary>Что будет, если я переключу окно?</summary>

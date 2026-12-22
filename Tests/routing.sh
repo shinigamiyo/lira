@@ -6,3 +6,5 @@ compile_swift Draft.swift Tests/Editor.swift Tests/RoutingCheck.swift -o "$work/
 "$work/check-routing"
 compile_swift Paste.swift Tests/PasteCheck.swift -o "$work/check-paste"
 "$work/check-paste"
+compile_swift Draft.swift Tests/AfterStopCheck.swift -o "$work/check-after-stop"
+"$work/check-after-stop"

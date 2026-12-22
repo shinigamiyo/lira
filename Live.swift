@@ -168,10 +168,46 @@ final class Speech {
     }
 }
 
-func focused() -> AXUIElement? {
-    var ref:CFTypeRef?
-    guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),kAXFocusedUIElementAttribute as CFString,&ref) == .success, let ref, CFGetTypeID(ref)==AXUIElementGetTypeID() else{return nil}
-    return (ref as! AXUIElement)
+enum ElectronFocus {
+    static func supports(_ app: NSRunningApplication) -> Bool {
+        guard let root = app.bundleURL else { return false }
+        let framework = root.appendingPathComponent("Contents/Frameworks/Electron Framework.framework")
+        let files = FileManager.default
+        if files.fileExists(atPath:framework.path) { return true }
+        // Packaged Electron builds can rename the framework, including Codex.
+        let resources = root.appendingPathComponent("Contents/Resources")
+        return ["app.asar","webview.asar"].allSatisfy {
+            files.fileExists(atPath:resources.appendingPathComponent($0).path)
+        }
+    }
+
+    // Electron builds the AX tree on demand. Warm it on activation, before the hotkey.
+    static func prepare(_ app: NSRunningApplication) {
+        guard app.isActive, supports(app), AXIsProcessTrusted() else { return }
+        let root = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(root,0.12)
+        let result = AXUIElementSetAttributeValue(root,"AXManualAccessibility" as CFString,kCFBooleanTrue)
+        if result != .success { NSLog("Lira AX: manual %d",result.rawValue) }
+    }
+
+    static func resolve<T>(system: T?, electron: Bool, active: Bool, local: () -> T?) -> T? {
+        if let system { return system }
+        return electron && active ? local() : nil
+    }
+}
+
+func focused(_ pid: pid_t, electron: Bool) -> AXUIElement? {
+    func element(_ root: AXUIElement) -> AXUIElement? {
+        guard let ref = attribute(root,kAXFocusedUIElementAttribute),
+              CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+        return (ref as! AXUIElement)
+    }
+    let global = element(AXUIElementCreateSystemWide())
+    if let global { return global }
+    return ElectronFocus.resolve(system:global, electron:electron,
+        active:NSWorkspace.shared.frontmostApplication?.processIdentifier == pid) {
+        element(AXUIElementCreateApplication(pid))
+    }
 }
 func secure(_ field:AXUIElement)->Bool {
     var value:CFTypeRef?
@@ -281,6 +317,7 @@ final class Destination: AXBuffer, DraftField {
     override var disabled: Bool { changed }
     let pid: pid_t?
     let windowID: CGWindowID?
+    let prefersKeyboard: Bool
     let initial: NSRange?
     private let initialFocus: AXUIElement?
     private let state = NSLock()
@@ -293,10 +330,31 @@ final class Destination: AXBuffer, DraftField {
     init(_ pid: pid_t?) {
         self.pid = pid
         windowID = pid.flatMap(frontmostWindowID)
+        let app = pid.flatMap { NSRunningApplication(processIdentifier:$0) }
+        prefersKeyboard = app.map(ElectronFocus.supports) ?? false
         // A menu command can momentarily focus Lira instead of the editor.
         let focus: AXUIElement?
         if let pid, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
-            focus = focused()
+            var candidate = focused(pid,electron:prefersKeyboard)
+            if prefersKeyboard, let app, candidate.map(editable) != true {
+                ElectronFocus.prepare(app)
+                let originalWindow = windowID
+                for delay in [0.015,0.035,0.06] {
+                    guard let originalWindow, app.isActive, !IsSecureEventInputEnabled() else { break }
+                    if let existing = candidate {
+                        var owner: pid_t = 0
+                        guard AXUIElementGetPid(existing,&owner) == .success, owner == pid,
+                              !protectedFocus(existing), focusedInput(existing,pid) == nil,
+                              let role = attribute(existing,kAXRoleAttribute) as? String,
+                              ["AXWindow","AXWebArea","AXGroup","AXApplication"].contains(role) else { break }
+                    }
+                    Thread.sleep(forTimeInterval:delay)
+                    guard app.isActive, frontmostWindowID(pid) == originalWindow else { candidate = nil; break }
+                    candidate = focused(pid,electron:true)
+                    if let candidate, editable(candidate) { break }
+                }
+            }
+            focus = candidate
         } else if let pid, let appFocus = attribute(AXUIElementCreateApplication(pid),kAXFocusedUIElementAttribute),
                   CFGetTypeID(appFocus) == AXUIElementGetTypeID() {
             focus = (appFocus as! AXUIElement)
@@ -308,6 +366,9 @@ final class Destination: AXBuffer, DraftField {
         } else { input = nil }
         initial = input.flatMap(cursor)
         super.init(input:input)
+        if prefersKeyboard {
+            NSLog("Lira AX: focus=%d editor=%d caret=%d",focus != nil ? 1:0,input != nil ? 1:0,initial != nil ? 1:0)
+        }
     }
     func current() -> Bool {
         guard let pid else { return false }
@@ -319,6 +380,15 @@ final class Destination: AXBuffer, DraftField {
         guard let windowID else { return true }
         return frontmostWindowID(pid) == windowID
     }
+    var windowChanged: Bool {
+        guard let pid, let windowID, let now = frontmostWindowID(pid) else { return false }
+        return now != windowID
+    }
+    var temporarilyUnavailable: Bool {
+        guard !changed, !Thread.isMainThread, let pid, current() else { return false }
+        return NSWorkspace.shared.frontmostApplication?.processIdentifier != pid ||
+            (windowID != nil && frontmostWindowID(pid) == nil)
+    }
     func problem() -> String? {
         guard CGPreflightPostEventAccess() else { return "Проверьте доступ в настройках Lira" }
         guard let pid, !changed, sameWindow(),
@@ -326,19 +396,21 @@ final class Destination: AXBuffer, DraftField {
             return "Окно изменилось · текст в меню"
         }
         guard !IsSecureEventInputEnabled() else { return "Защищённое поле · ввод остановлен" }
-        var result = focused()
+        var result = focused(pid,electron:prefersKeyboard)
         if result == nil && !Thread.isMainThread {
-            for delay in [0.03,0.08,0.16] {
+            for delay in [0.03,0.08,0.16,0.32,0.48] {
                 Thread.sleep(forTimeInterval:delay)
                 guard !changed, sameWindow(), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { break }
-                result = focused()
+                result = focused(pid,electron:prefersKeyboard)
                 if result != nil { break }
             }
         }
         guard !changed, !IsSecureEventInputEnabled(), let focus = result, !protectedFocus(focus) else {
             return "Ввод недоступен · текст в меню"
         }
-        guard let input, let initialFocus, CFEqual(initialFocus, focus),
+        guard let input else { return "Поле не найдено · текст в меню" }
+        guard let initialFocus,
+              (CFEqual(initialFocus, focus) || prefersKeyboard),
               let now = focusedInput(focus,pid), CFEqual(input,now) else {
             return "Проверьте поле · текст в меню"
         }
@@ -350,7 +422,7 @@ final class Destination: AXBuffer, DraftField {
     var canPaste: Bool {
         guard !UserDefaults.standard.bool(forKey:"disablePasteFallback"),
               let input, let role = attribute(input,kAXRoleAttribute) as? String else { return false }
-        return [kAXTextAreaRole,kAXTextFieldRole,kAXComboBoxRole].contains(role)
+        return [kAXTextAreaRole,kAXTextFieldRole,kAXComboBoxRole].contains(role) || range != nil
     }
     func beginPaste(_ text:String, valid: () -> Bool) -> (() -> Void)? {
         guard let pid, canPaste, valid(), problem() == nil,
@@ -374,8 +446,8 @@ final class Destination: AXBuffer, DraftField {
         let source = CGEventSource(stateID:.privateState)
         for character in text {
             guard !changed, (range?.length ?? 0) == 0, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                  !IsSecureEventInputEnabled(), let initialFocus, let now = focused(),
-                  CFEqual(initialFocus,now), !secure(now),
+                  !IsSecureEventInputEnabled(), let initialFocus, let now = focused(pid,electron:prefersKeyboard),
+                  (CFEqual(initialFocus,now) || (prefersKeyboard && problem() == nil)), !secure(now),
                   let down = CGEvent(keyboardEventSource:source,virtualKey:0,keyDown:true),
                   let up = CGEvent(keyboardEventSource:source,virtualKey:0,keyDown:false) else { return false }
             let units = Array(String(character).utf16)

@@ -51,7 +51,7 @@ final class Meter: ObservableObject {
 }
 @MainActor final class App: NSObject, NSApplicationDelegate,NSMenuDelegate {
     let meter=Meter()
-    let panel=NSPanel(contentRect:NSMakeRect(0,0,350,90),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
+    let panel=NSPanel(contentRect:NSMakeRect(0,0,530,102),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
     let status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
     var recorder:Microphone?
     var typing:DraftSession?
@@ -83,9 +83,10 @@ final class Meter: ObservableObject {
         panel.hasShadow=false
         panel.level = .statusBar
         panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]
-        panel.contentView=NSHostingView(rootView:VoicePill(meter:meter,prefs:prefs).frame(width:350,height:90))
+        panel.contentView=NSHostingView(rootView:VoicePill(meter:meter,prefs:prefs).frame(width:530,height:102))
         if let active=NSWorkspace.shared.frontmostApplication,active.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             lastExternalPID=active.processIdentifier
+            ElectronFocus.prepare(active)
         }
         meter.stop={[weak self] in self?.toggle()}
         meter.cancel={[weak self] in self?.finish(false)}
@@ -95,6 +96,7 @@ final class Meter: ObservableObject {
                 let ownPID=ProcessInfo.processInfo.processIdentifier
                 guard active.processIdentifier != ownPID else{return}
                 self.lastExternalPID=active.processIdentifier
+                ElectronFocus.prepare(active)
                 if let target=self.destination?.pid,active.processIdentifier != target {self.destination?.changed=true}
             }
         }
@@ -191,7 +193,7 @@ final class Meter: ObservableObject {
         if busy {add("Завершаю диктовку…","waveform",nil)}
         else if recorder != nil {
             add("Завершить диктовку","checkmark.circle",#selector(toggle))
-            add("Отменить остаток","xmark.circle",#selector(cancel))
+            add(typing?.afterStop == true ? "Отменить диктовку" : "Отменить остаток","xmark.circle",#selector(cancel))
         } else if ready {
             let item=add("Начать диктовку","mic",#selector(toggle))
             if fallback != nil {
@@ -206,9 +208,13 @@ final class Meter: ObservableObject {
             if prefs.missing > 0 {add("Проверить разрешения…","lock.shield",#selector(showAccess))}
             let modelName = prefs.models.current?.name ?? "Выбрать модель…"
             add(modelName,"cpu",#selector(showModels))
-            let paste = add("Резервная вставка через буфер","doc.on.clipboard",#selector(togglePaste))
+            let live = UserDefaults.standard.bool(forKey:"liveTyping")
+            let mode = add("Живая печать","keyboard",#selector(toggleLive))
+            mode.state = live ? .on : .off
+            mode.toolTip = "Если выключено, текст появится в поле целиком после остановки."
+            let paste = add(live ? "Резервная вставка через буфер" : "Вставка через буфер после остановки","doc.on.clipboard",#selector(togglePaste))
             paste.state = UserDefaults.standard.bool(forKey:"disablePasteFallback") ? .off : .on
-            paste.toolTip = "Только если печать не сработала. История буфера может сохранить фразу."
+            paste.toolTip = "Lira восстанавливает прежний буфер. История буфера может сохранить фразу."
             add("Настройки…","gearshape",#selector(showPreferences),",")
         }
         add("Завершить Lira","power",#selector(quit),"q")
@@ -216,6 +222,10 @@ final class Meter: ObservableObject {
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
         showPreferences()
         return false
+    }
+    @objc func toggleLive() {
+        let defaults = UserDefaults.standard
+        defaults.set(!defaults.bool(forKey:"liveTyping"),forKey:"liveTyping")
     }
     @objc func togglePaste() {
         let defaults = UserDefaults.standard
@@ -296,7 +306,7 @@ final class Meter: ObservableObject {
         hide?.cancel()
         meter.text=title
         if let frame=(NSScreen.screens.first{NSMouseInRect(NSEvent.mouseLocation,$0.frame,false)} ?? NSScreen.main)?.visibleFrame{
-            panel.setFrameOrigin(NSPoint(x:frame.midX-175,y:prefs.positionTop ? frame.maxY-102 : frame.minY+12))
+            panel.setFrameOrigin(NSPoint(x:frame.midX-265,y:prefs.positionTop ? frame.maxY-114 : frame.minY+12))
         }
         panel.orderFrontRegardless()
         if auto {
@@ -326,14 +336,18 @@ final class Meter: ObservableObject {
         let dest = Destination(targetPID)
         let stream = Speech()
         let mic = Microphone(stream)
-        let writer = DraftSession(field:dest,initial:dest.initial) { [weak self,weak stream] result in
+        let writer = DraftSession(field:dest,initial:dest.initial,afterStop:!UserDefaults.standard.bool(forKey:"liveTyping")) { [weak self,weak stream] result in
             guard let self,let stream,self.speech === stream else { return }
+            if let reason = result.failure, self.delivery.failure != reason {
+                NSLog("Lira input: %@", reason)
+            }
             self.delivery = result
             self.updateNotice()
         }
         stream.onText = { [weak self,weak stream] _,text,final in
             guard let self,let stream,self.speech === stream else { return }
             writer.receive(text,final:final)
+            if writer.afterStop { self.updateNotice(); return }
             if final && !writer.transcript.isEmpty {
                 self.last = writer.transcript
                 self.remainder = self.delivery.remainder(in:self.last)
@@ -365,7 +379,7 @@ final class Meter: ObservableObject {
                 guard let self,let mic = self.recorder,let dest = self.destination else { return }
                 let now = ProcessInfo.processInfo.systemUptime
                 self.meter.seconds = Int(now - begin)
-                if !dest.current() || !dest.sameWindow() { dest.changed = true }
+                if !dest.current() || dest.windowChanged { dest.changed = true }
                 let action = mic.poll(now)
                 if action == .end { self.finish(true); return }
                 self.meter.reconnecting = action != .ok
@@ -381,12 +395,17 @@ final class Meter: ObservableObject {
         let message: String
         if meter.reconnecting { message = "Подключаю микрофон…" }
         else if decodeGap { message = "Пропуск в речи. Печать на паузе" }
-        else if destination?.changed == true || delivery.failure != nil { message = "Печать остановлена. Запись идёт" }
+        else if destination?.changed == true { message = "Окно изменилось. Запись идёт" }
+        else if let failure = delivery.failure {
+            message = failure.components(separatedBy:" · ").first! + ". Запись идёт"
+        }
         else if typing?.pending == true { message = "Жду редактор. Запись идёт" }
         else if mic.interrupted { message = "Запись идёт. Был перерыв" }
         else if delivery.unverified { message = "Проверьте текст в поле" }
         else if delivery.finalOnly { message = "Ввод после паузы" }
-        else { message = "" }
+        else if let writer = typing, writer.afterStop {
+            message = writer.preview.isEmpty ? "Говорите…" : VoicePill.lines(writer.preview)
+        } else { message = "" }
         if meter.notice != message { meter.notice = message }
 
     }
@@ -476,11 +495,22 @@ if CommandLine.arguments.contains("--preview"){
                 try render(PreferencesView(prefs:prefs),name,dark:dark)
             }
         }
-        try export(VoicePill(meter:Meter.sample(),prefs:prefs).frame(width:350,height:90),"Lira")
+        try export(VoicePill(meter:Meter.sample(),prefs:prefs).frame(width:530,height:102),"Lira")
+        let speech = Meter.sample()
+        speech.seconds = 74
+        speech.notice = VoicePill.lines("Давай обсудим план проекта и выберем время для встречи.")
+        let long = VoicePill.lines(String(repeating:"Предыдущие слова ",count:30) + "виден конец фразы")
+        precondition(long.hasSuffix("виден конец фразы") || long.replacingOccurrences(of:"\n",with:" ").hasSuffix("виден конец фразы"))
+        precondition(long.split(separator:"\n").count == 2)
+        precondition(VoicePill.lines(String(repeating:"Ш",count:90)+"Я").hasSuffix("Я"))
+        for style in [1,2] {
+            prefs.style = style
+            try export(VoicePill(meter:speech,prefs:prefs).frame(width:530,height:102),"Capsule-\(style)")
+        }
         let warning = Meter.sample()
         warning.seconds = 610
         warning.notice = "Печать остановлена. Запись идёт"
-        try export(VoicePill(meter:warning,prefs:prefs).frame(width:350,height:90),"Recovery")
+        try export(VoicePill(meter:warning,prefs:prefs).frame(width:530,height:102),"Recovery")
     }
     exit(0)
 }

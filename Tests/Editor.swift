@@ -6,6 +6,7 @@ final class Editor: DraftField {
     let before = "📝 До [", after = "] После 🧊"
     var initial: NSRange { NSRange(location: before.utf16.count, length: 0) }
     var canRevise = true, readable = true, moveAfterSelect = false
+    var prefersKeyboard = false, temporarilyUnavailable = false
     var error: String?
     var reject = false, drop = false, keepSelected = false, hideCaret = false
     var committed = [String](), writes = 0

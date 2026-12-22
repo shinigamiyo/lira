@@ -47,6 +47,34 @@ import AppKit
             precondition(e.pastes == e.restored)
             e.onKeyboard = nil
         }
+        for mode in ["keyboard", "suffix", "paste", "revision", "lostRead", "moved"] {
+            let e = Editor()
+            e.prefersKeyboard = mode != "suffix"
+            e.allowPaste = true
+            e.temporarilyUnavailable = true
+            e.error = "Окно недоступно"
+            let draft = LiveDraft(initial:e.range,wait:{_ in
+                if e.temporarilyUnavailable { e.temporarilyUnavailable = false; e.error = nil }
+            })
+            for _ in 0..<2 { draft.receive("Тест",final:false,in:e) }
+            e.check("Тест")
+            precondition(e.committed == (mode == "suffix" ? [] : ["Тест"]))
+            if mode == "suffix" { e.drop = true; e.onKeyboard = { e.drop = false } }
+            if mode == "paste" { e.drop = true }
+            if mode == "lostRead" { e.readable = false }
+            if mode == "moved" { e.view.setSelectedRange(e.initial) }
+            let target = mode == "revision" ? "Текст дальше" : "Тест дальше"
+            draft.receive(target,final:true,in:e)
+            e.onKeyboard = nil
+            if ["lostRead","moved"].contains(mode) {
+                precondition(draft.failure != nil && e.writes == 1 && e.pastes == 0)
+            } else {
+                precondition(draft.failure == nil,mode)
+                e.check(target)
+                if mode != "revision" { precondition(e.committed.last == " дальше") }
+                precondition(e.pastes == (mode == "paste" ? 1 : 0) && e.restored == e.pastes)
+            }
+        }
         print("Routing checks passed")
     }
 }

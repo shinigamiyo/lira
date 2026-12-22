@@ -4,6 +4,8 @@ import Foundation
 protocol DraftField: AnyObject {
     var range: NSRange? { get }
     var characterCount: Int? { get }
+    var prefersKeyboard: Bool { get }
+    var temporarilyUnavailable: Bool { get }
     var canRevise: Bool { get }
     var canRead: Bool { get }
     func problem() -> String?
@@ -16,6 +18,8 @@ protocol DraftField: AnyObject {
 }
 
 extension DraftField {
+    var prefersKeyboard: Bool { false }
+    var temporarilyUnavailable: Bool { false }
     var canPaste: Bool { false }
     func beginPaste(_ text: String, valid: () -> Bool) -> (() -> Void)? { nil }
     var canRead: Bool { true }
@@ -121,20 +125,30 @@ final class LiveDraft {
             status.failure = "Курсор сместился · текст в меню"
             return
         }
-        if route == nil { route = current != nil && field.canRevise ? .direct : .keyboard }
-        status.finalOnly = route != .direct
+        if route == nil {
+            let keyboard = field.prefersKeyboard && current != nil && field.canRead
+            route = !keyboard && current != nil && field.canRevise ? .direct : .keyboard
+            status.finalOnly = route == .keyboard && !keyboard
+        }
         if status.finalOnly && !phrase.final { return }
         guard status.failure == nil else { return }
         if let position = current, field.canRead {
-            let baseline = confirmed.isEmpty ? Anchor(field,position) : nil
+            let baseline = Anchor(field,position)
             if let fallback, baseline != fallback {
                 status.failure = "Поле изменилось · текст в меню"
                 return
             }
             var result: Receipt = .uncertain
             while let mode = route {
-                result = reconcile(target, at:position, live:mode == .direct, field:field)
-                guard result == .unchanged, confirmed.isEmpty, let baseline,
+                let extending = target.utf16.starts(with:confirmed.utf16)
+                // Never use keystrokes to erase or replace earlier words.
+                if !extending && !field.canRevise {
+                    if !phrase.final { return }
+                    status.failure = "Не удалось уточнить слова · текст в меню"
+                    return
+                }
+                result = reconcile(target, at:position, live:mode == .direct || !extending, field:field)
+                guard result == .unchanged, extending, let baseline,
                       field.range == position, Anchor(field,position) == baseline,
                       available(field) else { break }
                 switch mode {
@@ -147,8 +161,8 @@ final class LiveDraft {
                 if route == mode { break }
                 expected = position
                 fallback = baseline
-                status.finalOnly = true
-                if !phrase.final { return }
+                status.finalOnly = route == .paste || confirmed.isEmpty
+                if status.finalOnly && !phrase.final { return }
             }
             fallback = nil
             guard result == .applied else {
@@ -163,7 +177,7 @@ final class LiveDraft {
                 return
             }
         } else {
-            guard fallback == nil, route != .paste else {
+            guard confirmed.isEmpty, fallback == nil, route != .paste else {
                 status.failure = "Проверьте ввод · текст в меню"
                 return
             }
@@ -183,6 +197,10 @@ final class LiveDraft {
     }
 
     private func available(_ field: DraftField) -> Bool {
+        for delay in delays.dropFirst() {
+            if !field.temporarilyUnavailable { break }
+            wait(delay)
+        }
         if let issue = field.problem() { status.failure = issue; return false }
         return true
     }
@@ -338,11 +356,17 @@ final class DraftSession {
     }
     private var cancelled = false
     private var record = Transcript()
+    let afterStop: Bool
+    private let initial: NSRange?
+    private var finished: DeliveryStatus?
+    private(set) var preview = ""
     private let field: DraftField
     private let notify: (DeliveryStatus) -> Void
     var transcript: String { record.text }
 
-    init(field: DraftField, initial:NSRange?, notify: @escaping (DeliveryStatus) -> Void) {
+    init(field: DraftField, initial:NSRange?, afterStop:Bool = false, notify: @escaping (DeliveryStatus) -> Void) {
+        self.initial = initial
+        self.afterStop = afterStop
         self.field = field
         self.writer = LiveDraft(initial:initial)
         self.notify = notify
@@ -350,6 +374,12 @@ final class DraftSession {
 
     func receive(_ text:String, final:Bool) {
         let phrase = record.observe(text, final:final)
+        if afterStop {
+            let tail = String(record.text.suffix(240))
+            preview = String((final ? tail : tail + " " + text).suffix(240))
+                .trimmingCharacters(in:.whitespacesAndNewlines)
+            return
+        }
         let id = lock.withLock { revision += 1; return revision }
         queue.async { [self] in
             guard lock.withLock({ !cancelled && (phrase.final || revision == id) }) else { return }
@@ -367,9 +397,49 @@ final class DraftSession {
     }
 
     func cancel() { lock.withLock { cancelled = true } }
+    // Called only on the editor queue, after the last audio segment has settled.
+    private func insertOnce(_ text:String) -> DeliveryStatus {
+        if let finished { return finished }
+        let result = deliver(text)
+        finished = result
+        return result
+    }
+
+    private func deliver(_ text:String) -> DeliveryStatus {
+        guard !text.isEmpty, !lock.withLock({ cancelled }) else { return DeliveryStatus() }
+        if let issue = field.problem() { return DeliveryStatus(failure:issue) }
+        let start = field.range
+        guard start == initial, (start?.length ?? 0) == 0 else {
+            return DeliveryStatus(failure:"Курсор сместился · текст в меню")
+        }
+        func valid() -> Bool {
+            !lock.withLock({ cancelled }) && field.problem() == nil && field.range == start
+        }
+        let size = text.utf16.count
+        if field.canPaste, let restore = field.beginPaste(text,valid:valid) {
+            // Posting Cmd-V is asynchronous. Never replay a possibly accepted paste.
+            defer { restore() }
+            for delay in [0.12,0.12,0.20,0.32,0.44] {
+                Thread.sleep(forTimeInterval:delay)
+                guard field.problem() == nil else { break }
+                if let start, field.range == NSRange(location:start.location+size,length:0),
+                   field.canRead, field.read(NSRange(location:start.location,length:size))?.utf16.elementsEqual(text.utf16) == true {
+                    return DeliveryStatus()
+                }
+            }
+            return DeliveryStatus(unverified:true)
+        }
+        // No paste event was posted. Respect disabled or non-restorable clipboards.
+        guard valid(), field.sendFinal(text) else {
+            return DeliveryStatus(failure:"Проверьте ввод · текст в меню")
+        }
+        return DeliveryStatus(unverified:true)
+    }
+
     func drain(_ completion:@escaping (DeliveryStatus) -> Void) {
+        let fullText = record.text
         queue.async { [self] in
-            let value = writer.status
+            let value = afterStop ? insertOnce(fullText) : writer.status
             DispatchQueue.main.async { completion(value) }
         }
     }

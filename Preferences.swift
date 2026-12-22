@@ -169,51 +169,101 @@ struct VoicePill: View {
     var accent: Color {dark ? sky : blue}
     var foreground: Color {dark ? .white : ink}
 
+    // Build complete lines once per recognition update, never on audio meter ticks.
+    static func lines(_ raw: String) -> String {
+        let font = NSFont.systemFont(ofSize:15,weight:.medium)
+        func fits(_ s:String) -> Bool {
+            (s as NSString).size(withAttributes:[.font:font]).width <= 282
+        }
+        var rows = [String]()
+        for token in raw.split(whereSeparator: { $0.isWhitespace }) {
+            var word = String(token)
+            if let last = rows.last, fits(last + " " + word) {
+                rows[rows.count-1] = last + " " + word
+            } else {
+                if !fits(word) {
+                    word = String(word.suffix(48))
+                    while !word.isEmpty && !fits("…" + word) { word.removeFirst() }
+                    word = "…" + word
+                }
+                rows.append(word)
+            }
+        }
+        return rows.suffix(2).joined(separator:"\n")
+    }
+
+    private func levels(_ count: Int) -> some View {
+        HStack(spacing:2) {
+            ForEach(0..<count,id:\.self) { i in
+                Capsule().fill(accent)
+                    .frame(width:count == 9 ? 3 : 2.5,height:max(3,min(26,meter.bars[25-count+i] * (count == 9 ? 0.72 : 1))))
+            }
+        }.frame(height:count == 9 ? 20 : 27)
+            .animation(reduce ? nil : .easeOut(duration:0.11),value:meter.bars)
+            .accessibilityHidden(true)
+    }
+
+    private var clock: some View {
+        HStack(spacing:5) {
+            Circle().fill(meter.reconnecting ? accent : liveLight).frame(width:6,height:6)
+                .overlay(Circle().strokeBorder(ink.opacity(dark ? 0 : 0.35),lineWidth:1))
+                .accessibilityLabel(meter.reconnecting ? "Нет сигнала" : "Запись")
+            if prefs.timerVisible {
+                Text(String(format:"%d:%02d",meter.seconds/60,meter.seconds%60))
+                    .font(.system(size:12,weight:.medium,design:.rounded)).monospacedDigit()
+                    .contentTransition(reduce ? .identity : .numericText())
+                    .animation(reduce ? nil : .easeOut(duration:0.18),value:meter.seconds)
+            }
+        }.foregroundStyle(foreground.opacity(0.82))
+    }
+
     var body: some View {
+        let expanded = meter.text.isEmpty && !meter.notice.isEmpty
         HStack(spacing:12) {
             if meter.text.isEmpty {
                 Button(action:meter.cancel) {
-                    Image(systemName:"xmark").font(.system(size:11,weight:.semibold))
-                        .frame(width:28,height:28).contentShape(Circle())
-                }.help("Остановить без обработки остатка").accessibilityLabel("Отменить диктовку")
-                Circle().fill(meter.reconnecting ? accent : liveLight).frame(width:6,height:6)
-                    .overlay(Circle().strokeBorder(ink.opacity(dark ? 0 : 0.32),lineWidth:1))
-                    .accessibilityLabel(meter.reconnecting ? "Нет сигнала" : "Запись")
-                if !meter.notice.isEmpty {
-                    Text(meter.notice).lineLimit(2).multilineTextAlignment(.center)
-                        .font(.system(size:12,weight:.medium)).minimumScaleFactor(0.9)
-                        .frame(width:154,height:36)
+                    Image(systemName:"xmark").font(.system(size:12,weight:.semibold))
+                        .frame(width:34,height:34).background(foreground.opacity(0.065),in:Circle())
+                        .contentShape(Circle())
+                }.help("Отменить диктовку").accessibilityLabel("Отменить диктовку")
+                if expanded {
+                    VStack(spacing:3) {
+                        levels(9)
+                        if prefs.timerVisible { clock }
+                    }.frame(width:54)
+                    Rectangle().fill(foreground.opacity(0.12)).frame(width:1,height:34)
+                    Text(verbatim:meter.notice).font(.system(size:15,weight:.medium))
+                        .lineLimit(2).lineSpacing(3).truncationMode(.head)
+                        .multilineTextAlignment(.leading)
+                        .frame(width:292,height:46,alignment:.leading)
                 } else {
-                    HStack(spacing:2) {
-                        ForEach(0..<25,id:\.self) { i in
-                            RoundedRectangle(cornerRadius:0.9).fill(accent)
-                                .frame(width:2.5,height:meter.bars[i])
-                        }
-                    }.frame(height:27).animation(reduce ? nil : .linear(duration:0.085),value:meter.bars)
-                        .accessibilityHidden(true)
-                }
-                if prefs.timerVisible {
-                    Text(String(format:"%d:%02d",meter.seconds/60,meter.seconds%60))
-                        .monospacedDigit().foregroundStyle(foreground.opacity(0.82))
+                    levels(25)
+                    clock
                 }
                 Button(action:meter.stop) {
-                    Image(systemName:"checkmark").font(.system(size:12,weight:.bold))
+                    Image(systemName:"checkmark").font(.system(size:14,weight:.bold))
                         .foregroundStyle(ink)
-                        .frame(width:30,height:30).background(sky,in:Circle())
+                        .frame(width:36,height:36).background(sky,in:Circle())
                 }.help("Завершить диктовку").accessibilityLabel("Завершить диктовку")
             } else {
-                Image(nsImage:art("Face")).renderingMode(.template).resizable().interpolation(.none)
-                    .frame(width:17,height:18).foregroundStyle(accent).padding(.leading,7)
+                if meter.text == "Завершаю…" {
+                    Image(systemName:"waveform").foregroundStyle(accent)
+                        .symbolEffect(.variableColor.iterative.reversing,isActive:!reduce)
+                        .padding(.leading,8)
+                } else {
+                    Image(nsImage:art("Face")).renderingMode(.template).resizable().interpolation(.none)
+                        .frame(width:17,height:18).foregroundStyle(accent).padding(.leading,7)
+                }
                 Text(meter.text).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                     .padding(.trailing,8)
             }
         }
         .buttonStyle(.plain).foregroundStyle(foreground).font(.system(size:13,weight:.medium))
-        .padding(.horizontal,9).frame(height:48)
-        .background((dark ? ink : Color.white).opacity(0.96),in:Capsule())
-        .overlay(Capsule().strokeBorder(foreground.opacity(0.09),lineWidth:1))
-        .shadow(color:.black.opacity(0.13),radius:10,y:5)
+        .padding(.horizontal,11).frame(height:expanded ? 66 : 54)
+        .background(Capsule().fill((dark ? ink : Color.white).opacity(0.98)).shadow(color:.black.opacity(0.16),radius:9,y:4))
+        .overlay(Capsule().strokeBorder(foreground.opacity(0.12),lineWidth:1))
     }
+
 }
 
 extension Meter {
