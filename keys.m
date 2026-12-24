@@ -2,8 +2,8 @@
 #import <IOKit/hidsystem/IOHIDEventSystemClient.h>
 #import <IOKit/hidsystem/IOHIDServiceClient.h>
 int bindMic(int enable) {
- static IOHIDEventSystemClientRef client;
- if(!client) client=IOHIDEventSystemClientCreateSimpleClient(NULL);
+ // Refresh the service snapshot for Bluetooth keyboards connected after launch.
+ IOHIDEventSystemClientRef client=IOHIDEventSystemClientCreateSimpleClient(NULL);
  if(!client)return 0;
  NSString *src=@"HIDKeyboardModifierMappingSrc",*dst=@"HIDKeyboardModifierMappingDst";
  NSDictionary *mapping=@{src:@(0xc000000cfULL),dst:@(0x70000006dULL)};
@@ -11,7 +11,9 @@ int bindMic(int enable) {
  static NSMutableSet *owned;
  if(!owned)owned=[NSMutableSet new];
  int count=0;
- for(id obj in CFBridgingRelease(IOHIDEventSystemClientCopyServices(client))){
+ NSArray *services=CFBridgingRelease(IOHIDEventSystemClientCopyServices(client));
+ NSMutableSet *present=[NSMutableSet new];
+ for(id obj in services){
   IOHIDServiceClientRef s=(__bridge IOHIDServiceClientRef)obj;
   if(!IOHIDServiceClientConformsTo(s,1,6))continue;
   NSString *product=CFBridgingRelease(IOHIDServiceClientCopyProperty(s,CFSTR("Product")));
@@ -21,6 +23,8 @@ int bindMic(int enable) {
   if(![old isKindOfClass:NSArray.class])continue;
   NSMutableArray *next=[old mutableCopy];
   id identifier=(__bridge id)IOHIDServiceClientGetRegistryID(s);
+  if(!identifier)continue;
+  [present addObject:identifier];
   if(enable){
    if([old containsObject:mapping]){if([owned containsObject:identifier])count++;continue;}
    BOOL conflict=NO;
@@ -35,5 +39,7 @@ int bindMic(int enable) {
   NSArray *after=CFBridgingRelease(IOHIDServiceClientCopyProperty(s,key));
   if([after containsObject:mapping]){[owned addObject:identifier];count++;} else [owned removeObject:identifier];
  }
+ if(services)[owned intersectSet:present];
+ CFRelease(client);
  return count;
 }

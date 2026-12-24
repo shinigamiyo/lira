@@ -342,6 +342,21 @@ final class LiveDraft {
 
 // Main-thread input. Recognition owns the transcript, the worker owns the editor.
 // Only obsolete previews are skipped. A final segment is never superseded.
+enum FinishMode { case insert, save }
+
+struct DictationKey {
+    private var held: (id:UInt32, start:TimeInterval)?
+    mutating func press(_ id:UInt32, at time:TimeInterval) -> Bool {
+        guard held == nil else { return false }
+        held = (id,time)
+        return true
+    }
+    mutating func release(_ id:UInt32, at time:TimeInterval) -> Bool {
+        guard let key = held, key.id == id else {return false}
+        held = nil
+        return time-key.start >= 0.35
+    }
+}
 final class DraftSession {
     private let queue = DispatchQueue(label:"Lira.editor",qos:.userInitiated)
     private let writer: LiveDraft
@@ -398,9 +413,13 @@ final class DraftSession {
 
     func cancel() { lock.withLock { cancelled = true } }
     // Called only on the editor queue, after the last audio segment has settled.
-    private func insertOnce(_ text:String) -> DeliveryStatus {
+    private func insertOnce(_ text:String, mode:FinishMode) -> DeliveryStatus {
         if let finished { return finished }
-        let result = deliver(text)
+        let result:DeliveryStatus
+        switch mode {
+        case .save: result = DeliveryStatus()
+        case .insert: result = deliver(text)
+        }
         finished = result
         return result
     }
@@ -436,10 +455,10 @@ final class DraftSession {
         return DeliveryStatus(unverified:true)
     }
 
-    func drain(_ completion:@escaping (DeliveryStatus) -> Void) {
+    func drain(mode:FinishMode = .insert, _ completion:@escaping (DeliveryStatus) -> Void) {
         let fullText = record.text
         queue.async { [self] in
-            let value = afterStop ? insertOnce(fullText) : writer.status
+            let value = afterStop ? insertOnce(fullText,mode:mode) : writer.status
             DispatchQueue.main.async { completion(value) }
         }
     }

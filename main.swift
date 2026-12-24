@@ -46,6 +46,8 @@ final class Meter: ObservableObject {
     @Published var reconnecting = false
     @Published var bars = Array(repeating:CGFloat(3),count:25)
     @Published var seconds = 0
+    var phase:CGFloat = 0
+    var deferred = true
     var stop: ()->Void = {}
     var cancel: ()->Void = {}
 }
@@ -88,7 +90,10 @@ final class Meter: ObservableObject {
             lastExternalPID=active.processIdentifier
             ElectronFocus.prepare(active)
         }
-        meter.stop={[weak self] in self?.toggle()}
+        meter.stop={[weak self] in
+            guard let self, let typing=self.typing else {return}
+            self.finish(true, mode:typing.afterStop ? .save : .insert)
+        }
         meter.cancel={[weak self] in self?.finish(false)}
         activationObserver=NSWorkspace.shared.notificationCenter.addObserver(forName:NSWorkspace.didActivateApplicationNotification,object:nil,queue:.main){[weak self] note in
             MainActor.assumeIsolated {
@@ -110,11 +115,20 @@ final class Meter: ObservableObject {
         let menu=NSMenu()
         menu.delegate=self
         status.menu=menu
-        var type=EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(),{_,_,_ in
-            DispatchQueue.main.async{app.toggle()}
+        var types = [kEventHotKeyPressed,kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32($0))
+        }
+        InstallEventHandler(GetApplicationEventTarget(),{_,event,_ in
+            guard let event else { return OSStatus(eventNotHandledErr) }
+            var key = EventHotKeyID()
+            guard GetEventParameter(event,EventParamName(kEventParamDirectObject),EventParamType(typeEventHotKeyID),
+                                    nil,MemoryLayout<EventHotKeyID>.size,nil,&key) == noErr,
+                  key.signature == 1234 else { return OSStatus(eventNotHandledErr) }
+            let id = key.id, time = GetEventTime(event)
+            let down = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            DispatchQueue.main.async { app.handleKey(id,down:down,time:time) }
             return noErr
-        },1,&type,nil,nil)
+        },2,&types,nil,nil)
         prefs.refresh()
         prefs.onSwitch={ [weak self] value in
             self?.prefs.enabled=value
@@ -171,14 +185,15 @@ final class Meter: ObservableObject {
         UserDefaults.standard.set(chord.rawValue,forKey:"chord")
     }
     func syncKeys(){
+        var mapped=0
         if prefs.enabled {
             if micKey==nil {RegisterEventHotKey(UInt32(kVK_F18),0,EventHotKeyID(signature:1234,id:1),GetApplicationEventTarget(),0,&micKey)}
-            if micKey != nil && AXIsProcessTrusted(){_ = bindMic(1)}
+            if micKey != nil && AXIsProcessTrusted(){mapped=Int(bindMic(1))}
         } else {
             if AXIsProcessTrusted(){_ = bindMic(0)}
             if let key=micKey {UnregisterEventHotKey(key);micKey=nil}
         }
-        if prefs.micKeyRegistered != (micKey != nil) {prefs.micKeyRegistered=micKey != nil}
+        if prefs.mappedKeyboards != mapped {prefs.mappedKeyboards=mapped}
     }
     func menuNeedsUpdate(_ menu:NSMenu){
         prefs.refresh()
@@ -215,6 +230,14 @@ final class Meter: ObservableObject {
             let paste = add(live ? "Резервная вставка через буфер" : "Вставка через буфер после остановки","doc.on.clipboard",#selector(togglePaste))
             paste.state = UserDefaults.standard.bool(forKey:"disablePasteFallback") ? .off : .on
             paste.toolTip = "Lira восстанавливает прежний буфер. История буфера может сохранить фразу."
+            let themes = NSMenu(title:"Тема капсулы")
+            for (index,title) in ["Авто","Светлая","Графит"].enumerated() {
+                let item = themes.addItem(withTitle:title,action:#selector(setPillTheme(_:)),keyEquivalent:"")
+                item.target = self
+                item.tag = index
+                item.state = prefs.style == index ? .on : .off
+            }
+            add("Тема капсулы","circle.lefthalf.filled",nil).submenu = themes
             add("Настройки…","gearshape",#selector(showPreferences),",")
         }
         add("Завершить Lira","power",#selector(quit),"q")
@@ -222,6 +245,11 @@ final class Meter: ObservableObject {
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
         showPreferences()
         return false
+    }
+    @objc func setPillTheme(_ sender:NSMenuItem) {
+        guard (0...2).contains(sender.tag) else {return}
+        prefs.style = sender.tag
+        prefs.saveStyle()
     }
     @objc func toggleLive() {
         let defaults = UserDefaults.standard
@@ -315,6 +343,18 @@ final class Meter: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline:.now()+2.5,execute:item)
         }
     }
+    private var keyState = DictationKey()
+    private weak var heldRecording:Microphone?
+    func handleKey(_ id:UInt32,down:Bool,time:TimeInterval) {
+        if down {
+            guard keyState.press(id,at:time) else {return}
+            let starting = recorder == nil
+            toggle()
+            heldRecording = starting ? recorder : nil
+        } else if keyState.release(id,at:time), let heldRecording, recorder === heldRecording {
+            finish(true)
+        }
+    }
     @objc func toggle(){
         if recorder != nil {finish(true);return}
         guard !busy, ready else{return}
@@ -361,8 +401,11 @@ final class Meter: ObservableObject {
         }
         stream.onLevel = { [weak self,weak mic] level in
             guard let self,let mic,self.recorder === mic else { return }
+            self.meter.phase += 0.06 + max(0,level-3)*0.008
             self.meter.bars = Array(self.meter.bars.dropFirst()) + [level]
         }
+        meter.deferred = writer.afterStop
+        meter.phase = 0
         guard mic.start() else { stream.cancel(); show("Микрофон недоступен"); return }
         recorder = mic; speech = stream; destination = dest; typing = writer
         delivery = DeliveryStatus()
@@ -410,7 +453,7 @@ final class Meter: ObservableObject {
 
     }
 
-    func finish(_ insert:Bool) {
+    func finish(_ insert:Bool, mode:FinishMode = .insert) {
         guard let mic = recorder,let stream = speech,let writer = typing else { return }
         timer?.invalidate(); timer = nil
         if !insert {
@@ -434,7 +477,7 @@ final class Meter: ObservableObject {
         show("Завершаю…",false)
         let interrupted = mic.interrupted
         stream.flush { [weak self] in
-            writer.drain { result in
+            writer.drain(mode:mode) { result in
                 guard let self else { return }
                 self.busy = false; self.speech = nil; self.destination = nil; self.typing = nil
                 self.prefs.models.resume()
@@ -446,6 +489,7 @@ final class Meter: ObservableObject {
                 if interrupted || self.decodeGap {
                     self.show(transcript.isEmpty ? "Запись прервалась · нет текста" : "Был пропуск · проверьте текст в меню")
                 } else if transcript.isEmpty { self.show("Не слышно речи") }
+                else if mode == .save { self.show("Сохранено · скопируйте в меню Lira") }
                 else if self.remainder != nil { self.show("Остаток можно скопировать в меню") }
                 else if let reason = result.failure { self.show(reason) }
                 else if result.unverified { self.show("Проверьте поле · текст в меню") }
@@ -459,7 +503,7 @@ if CommandLine.arguments.contains("--preview"){
     try MainActor.assumeIsolated {
         let prefs=Preferences(preview:true)
         prefs.modelLoaded=true; prefs.ax=true; prefs.sendKeys=true; prefs.mic = .authorized
-        prefs.keyAvailable=true; prefs.micKeyRegistered=true
+        prefs.keyAvailable=true; prefs.mappedKeyboards=1
         prefs.timerVisible=true; prefs.positionTop=false; prefs.style=0
         prefs.chord = .d; prefs.enabled=true
         @MainActor func export<V:View>(_ view:V,_ name:String) throws {
@@ -486,6 +530,22 @@ if CommandLine.arguments.contains("--preview"){
                 try png.write(to:URL(fileURLWithPath:"Previews/"+name+".png"))
             }
             window.close()
+        }
+        if CommandLine.arguments.contains("--silk") {
+            prefs.style = 2
+            let sample = Meter.sample()
+            let words = "Давай обсудим план проекта и выберем время для встречи.".split(separator:" ")
+            let starts:[Double] = [0,0.42,0.81,1.3,1.85,2.38,3.32,3.8,4.35]
+            for i in 0..<90 {
+                let t = Double(i)/15
+                let power = starts.map { exp(-pow(($0-t)/0.17,2)) }.max() ?? 0
+                sample.bars = Array(repeating:CGFloat(3+22*power),count:25)
+                sample.phase = t*3
+                sample.seconds = Int(t)
+                sample.notice = VoicePill.lines(words.prefix(starts.filter{$0<=t}.count).joined(separator:" "))
+                try export(VoicePill(meter:sample,prefs:prefs).frame(width:530,height:102).background(Color(red:0.87,green:0.92,blue:0.97)),"Silk-\(i)")
+            }
+            return
         }
         for dark in [false,true] {
             prefs.windowTheme = dark ? .dark : .light

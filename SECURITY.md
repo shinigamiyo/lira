@@ -1,6 +1,6 @@
 # Безопасность
 
-Рекомендуем проверять актуальный выпуск. У беты 0.8.1-beta.1 нет подписи Developer ID и нотариальной проверки Apple.
+Рекомендуем проверять актуальный выпуск. У беты 0.8.4-beta.1 нет подписи Developer ID и нотариальной проверки Apple.
 
 ## Как сообщить об уязвимости
 
@@ -10,10 +10,10 @@
 
 ## Как сверить образ
 
-Скачай [образ](https://github.com/shinigamiyo/lira/releases/download/v0.8.1-beta.1/Lira-0.8.1-beta.1-arm64.dmg) и [контрольную сумму](https://github.com/shinigamiyo/lira/releases/download/v0.8.1-beta.1/Lira-0.8.1-beta.1-arm64.dmg.sha256) из одного выпуска. В терминале открой папку с обоими файлами и выполни
+Скачай [образ](https://github.com/shinigamiyo/lira/releases/download/v0.8.4-beta.1/Lira-0.8.4-beta.1-arm64.dmg) и [контрольную сумму](https://github.com/shinigamiyo/lira/releases/download/v0.8.4-beta.1/Lira-0.8.4-beta.1-arm64.dmg.sha256) из одного выпуска. В терминале открой папку с обоими файлами и выполни
 
 ```bash
-shasum -a 256 -c Lira-0.8.1-beta.1-arm64.dmg.sha256
+shasum -a 256 -c Lira-0.8.4-beta.1-arm64.dmg.sha256
 ```
 
 Ожидаемый результат содержит `OK`. При расхождении не открывай файл. Совпадение контрольной суммы проверяет целостность скачивания. Проверка разработчика и нотариальная проверка Apple выполняются отдельно.

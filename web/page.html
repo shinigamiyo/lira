@@ -102,7 +102,7 @@
       <div class="copy">
         <div class="keyset" role="img" aria-label="Сочетание клавиш для диктовки на Mac, Control, Option, D"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>D</kbd></div>
         <h2 id="demo-heading">Сразу туда, <br>где курсор<span>.</span></h2>
-        <p>Поставь курсор, нажми эти клавиши и говори. Нажми ещё раз, чтобы закончить диктовку.</p>
+        <p>Удерживай клавиши и говори. Отпусти, чтобы вставить текст. Отправку выбираешь ты.</p>
         <div class="examples" role="group" aria-label="Сценарии диктовки">
           <button type="button" aria-pressed="true" data-example="chat" aria-controls="app-window"><svg><use href="#chat"/></svg>Чат</button>
           <button type="button" aria-pressed="false" data-example="email" aria-controls="app-window"><svg><use href="#mail"/></svg>Письмо</button>
@@ -183,13 +183,13 @@
       <div class="wrap studio-grid">
         <div class="copy">
           <h2 id="studio-heading">Капсула <br>по вкусу<span>.</span></h2>
-          <p>Последние слова видны в двух строках рядом с волной и таймером. Выбери тему и положение капсулы.</p>
+          <p>Волна «Шёлк» движется в такт голосу. Чтобы сменить фон, открой Lira в строке меню и выбери «Тема капсулы» → «Графит» или «Светлая».</p>
         </div>
         <div class="console">
           <div class="desktop" data-pos="bottom">
             <div class="dusk"></div>
             <div class="fake-bar"><img src="/assets/lira.svg" alt="" width="22" height="22"><span>Lira</span><span class="clock">10:24</span></div>
-            <div class="mini-pill" aria-hidden="true"><svg><use href="#cross"/></svg><span class="meter-stack"><span class="levels" data-bars="9"></span><time>0:08</time></span><span class="pill-words">Давай обсудим план<br>на завтра.</span><span class="tick"><svg><use href="#ok"/></svg></span></div>
+            <div class="mini-pill" aria-hidden="true"><span class="pill-words"><svg class="silk" viewBox="0 0 240 22" preserveAspectRatio="none"><defs><linearGradient id="silk-ink"><stop stop-color="#56baff"/><stop offset=".45" stop-color="#9f88ff"/><stop offset=".7" stop-color="#e398d9"/><stop offset="1" stop-color="#57baff"/></linearGradient></defs><g stroke="url(#silk-ink)" fill="none" stroke-width=".8"><path d="M0 11 Q40 2 80 11 T160 11 T240 11" style="animation-delay:-0.0s"/><path d="M0 11 Q40 4 80 11 T160 11 T240 11" style="animation-delay:-0.12s"/><path d="M0 11 Q40 6 80 11 T160 11 T240 11" style="animation-delay:-0.24s"/><path d="M0 11 Q40 8 80 11 T160 11 T240 11" style="animation-delay:-0.36s"/><path d="M0 11 Q40 10 80 11 T160 11 T240 11" style="animation-delay:-0.48s"/><path d="M0 11 Q40 12 80 11 T160 11 T240 11" style="animation-delay:-0.6s"/><path d="M0 11 Q40 14 80 11 T160 11 T240 11" style="animation-delay:-0.72s"/><path d="M0 11 Q40 16 80 11 T160 11 T240 11" style="animation-delay:-0.84s"/><path d="M0 11 Q40 18 80 11 T160 11 T240 11" style="animation-delay:-0.96s"/></g></svg>Давай обсудим план<br>на завтра.</span><span class="meter-stack"><time>0:08</time></span><svg><use href="#cross"/></svg><span class="tick"><svg><use href="#ok"/></svg></span></div>
           </div>
           <div class="panel">
             <div class="choices" role="group" aria-label="Расположение капсулы">
@@ -255,7 +255,7 @@
         </details>
         <details>
           <summary>Как начать диктовать?</summary>
-          <p>Поставь курсор в поле и нажми Control + Option + D. В настройках можно выбрать вместо D клавишу R или пробел. На совместимой клавиатуре Apple можно включить клавишу микрофона. Остановить диктовку можно тем же сочетанием или галочкой на капсуле.</p>
+          <p>Поставь курсор в поле и нажми Control + Option + D. В настройках можно выбрать вместо D клавишу R или пробел. На совместимой клавиатуре Apple можно включить клавишу микрофона. Удерживай клавиши от 0,35 секунды и отпусти для вставки. Если нажать коротко, запись продолжится до следующего нажатия.</p>
         </details>
         <details>
           <summary>Как поменять тему?</summary>
@@ -267,7 +267,7 @@
         </details>
         <details>
           <summary>Когда текст появится в поле?</summary>
-          <p>Пока ты говоришь, последние слова видны в капсуле. Нажми галочку или повтори сочетание клавиш. Lira вставит всю диктовку за один раз. Чтобы слова появлялись прямо в поле во время речи, включи «Живую печать» в меню Lira.</p>
+          <p>Пока ты говоришь, последние слова видны в капсуле. После остановки клавишей Lira вставит текст без нажатия Enter. Галочка сохранит фразу без вставки. В меню Lira выбери «Скопировать последний текст». Крестик отменит запись. Чтобы слова появлялись прямо в поле во время речи, включи «Живую печать» в меню Lira.</p>
           <p>Для вставки через ⌘V Lira временно использует буфер и возвращает его содержимое, если ты ничего нового не скопировал. Менеджеры буфера могут сохранить текст. Опцию «Вставка через буфер после остановки» можно отключить в меню.</p>
         </details>
         <details>

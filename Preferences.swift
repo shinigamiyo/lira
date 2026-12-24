@@ -98,7 +98,8 @@ enum WindowTheme: String, CaseIterable {
 
     @Published var shortcutError = ""
     @Published var keyAvailable = false
-    @Published var micKeyRegistered = false
+    @Published var mappedKeyboards = 0
+    var micKeyRegistered:Bool {mappedKeyboards > 0}
     @Published var modelLoaded = false
     @Published var modelError = false
     @Published var mic: AVAuthorizationStatus = .notDetermined
@@ -160,6 +161,31 @@ func art(_ file: String) -> NSImage {
     return NSImage(size:NSSize(width:16,height:16))
 }
 
+private struct Silk: Shape {
+    var amplitude: CGFloat
+    var phase: CGFloat
+    var animatableData: AnimatablePair<CGFloat,CGFloat> {
+        get { .init(amplitude,phase) }
+        set { amplitude=newValue.first; phase=newValue.second }
+    }
+    func path(in rect:CGRect) -> Path {
+        var path = Path()
+        for lane in 0..<11 {
+            let k = CGFloat(lane)
+            path.move(to:CGPoint(x:rect.minX,y:rect.midY))
+            for j in 1...96 {
+                let u = CGFloat(j)/96
+                let envelope = sin(.pi*u)
+                let carrier = sin(13*u-phase+k*0.21)
+                let beat = cos(3*u+phase*0.4+k*0.095)
+                let y = rect.midY + amplitude*envelope*carrier*beat
+                path.addLine(to:CGPoint(x:rect.minX+u*rect.width,y:y))
+            }
+        }
+        return path
+    }
+}
+
 struct VoicePill: View {
     @ObservedObject var meter: Meter
     @ObservedObject var prefs: Preferences
@@ -192,14 +218,14 @@ struct VoicePill: View {
         return rows.suffix(2).joined(separator:"\n")
     }
 
-    private func levels(_ count: Int) -> some View {
-        HStack(spacing:2) {
-            ForEach(0..<count,id:\.self) { i in
-                Capsule().fill(accent)
-                    .frame(width:count == 9 ? 3 : 2.5,height:max(3,min(26,meter.bars[25-count+i] * (count == 9 ? 0.72 : 1))))
-            }
-        }.frame(height:count == 9 ? 20 : 27)
-            .animation(reduce ? nil : .easeOut(duration:0.11),value:meter.bars)
+    private var silk: some View {
+        let volume = max(0, (meter.bars.suffix(3).max() ?? 3)-3)/22
+        let strength:CGFloat = meter.reconnecting ? 0 : (reduce ? 0.35 : volume)
+        let colors = dark ? [sky,Color(rgb:0xB4B1FF),Color(rgb:0xEFB6EF),sky] : [accent,Color(rgb:0x7365DF),Color(rgb:0xBF69C1),accent]
+        return Silk(amplitude:1.4+strength*9, phase:reduce ? 0 : meter.phase)
+            .stroke(LinearGradient(colors:colors,startPoint:.leading,endPoint:.trailing),lineWidth:0.72)
+            .frame(height:22)
+            .animation(reduce ? nil : .linear(duration:0.085),value:meter.phase)
             .accessibilityHidden(true)
     }
 
@@ -221,30 +247,32 @@ struct VoicePill: View {
         let expanded = meter.text.isEmpty && !meter.notice.isEmpty
         HStack(spacing:12) {
             if meter.text.isEmpty {
-                Button(action:meter.cancel) {
-                    Image(systemName:"xmark").font(.system(size:12,weight:.semibold))
-                        .frame(width:34,height:34).background(foreground.opacity(0.065),in:Circle())
-                        .contentShape(Circle())
-                }.help("Отменить диктовку").accessibilityLabel("Отменить диктовку")
                 if expanded {
-                    VStack(spacing:3) {
-                        levels(9)
-                        if prefs.timerVisible { clock }
-                    }.frame(width:54)
-                    Rectangle().fill(foreground.opacity(0.12)).frame(width:1,height:34)
-                    Text(verbatim:meter.notice).font(.system(size:15,weight:.medium))
-                        .lineLimit(2).lineSpacing(3).truncationMode(.head)
-                        .multilineTextAlignment(.leading)
-                        .frame(width:292,height:46,alignment:.leading)
+                    VStack(alignment:.leading,spacing:0) {
+                        silk
+                        Text(verbatim:meter.notice).font(.system(size:15,weight:.medium))
+                            .lineLimit(2).lineSpacing(3).truncationMode(.head)
+                            .multilineTextAlignment(.leading)
+                            .frame(width:292,height:44,alignment:.leading)
+                    }.padding(.leading,8)
                 } else {
-                    levels(25)
-                    clock
+                    silk.frame(width:132).padding(.leading,6)
                 }
-                Button(action:meter.stop) {
-                    Image(systemName:"checkmark").font(.system(size:14,weight:.bold))
-                        .foregroundStyle(ink)
-                        .frame(width:36,height:36).background(sky,in:Circle())
-                }.help("Завершить диктовку").accessibilityLabel("Завершить диктовку")
+                clock.frame(width:prefs.timerVisible ? 57 : 10)
+                HStack(spacing:7) {
+                    Button(action:meter.cancel) {
+                        Image(systemName:"xmark").font(.system(size:12,weight:.semibold))
+                            .foregroundStyle(foreground.opacity(0.65))
+                            .frame(width:30,height:32).contentShape(Rectangle())
+                    }.help(meter.deferred ? "Отменить диктовку" : "Отменить остаток")
+                        .accessibilityLabel("Отменить диктовку")
+                    let label = meter.deferred ? "Сохранить в Lira без вставки" : "Завершить диктовку"
+                    Button(action:meter.stop) {
+                        Image(systemName:"checkmark").font(.system(size:14,weight:.bold))
+                            .foregroundStyle(ink)
+                            .frame(width:36,height:36).background(sky,in:Circle())
+                    }.help(label).accessibilityLabel(label)
+                }
             } else {
                 if meter.text == "Завершаю…" {
                     Image(systemName:"waveform").foregroundStyle(accent)
@@ -259,9 +287,9 @@ struct VoicePill: View {
             }
         }
         .buttonStyle(.plain).foregroundStyle(foreground).font(.system(size:13,weight:.medium))
-        .padding(.horizontal,11).frame(height:expanded ? 66 : 54)
-        .background(Capsule().fill((dark ? ink : Color.white).opacity(0.98)).shadow(color:.black.opacity(0.16),radius:9,y:4))
-        .overlay(Capsule().strokeBorder(foreground.opacity(0.12),lineWidth:1))
+        .padding(.horizontal,11).frame(height:expanded ? 82 : 54)
+        .background(RoundedRectangle(cornerRadius:27).fill((dark ? Color(rgb:0x404249) : Color.white).opacity(0.98)).shadow(color:.black.opacity(0.16),radius:9,y:4))
+        .overlay(RoundedRectangle(cornerRadius:27).strokeBorder(foreground.opacity(0.12),lineWidth:1))
     }
 
 }
@@ -424,7 +452,7 @@ struct PreferencesView: View {
                     }.labelsHidden().frame(width:124)
                 }
                 Divider()
-                band("Клавиша микрофона",prefs.enabled && !prefs.ax ? "Нужен доступ к управлению Mac" : prefs.enabled && !prefs.micKeyRegistered ? "Не удалось назначить F18" : "На совместимой клавиатуре Apple") {
+                band("Клавиша микрофона",prefs.enabled && !prefs.ax ? "Нужен доступ к управлению Mac" : !prefs.enabled ? "На совместимой клавиатуре Apple" : !prefs.micKeyRegistered ? "Клавиша не назначена" : "Клавиатур с назначением F18 · \(prefs.mappedKeyboards)") {
                     Toggle("Клавиша микрофона",isOn:Binding(get:{prefs.enabled},set:{prefs.onSwitch($0)})).labelsHidden().toggleStyle(.switch)
                 }
             }
@@ -458,7 +486,7 @@ struct PreferencesView: View {
                     Picker("Тема",selection:$prefs.style) {
                         Text("Авто").tag(0)
                         Text("Светлая").tag(1)
-                        Text("Тёмная").tag(2)
+                        Text("Графит").tag(2)
                     }.pickerStyle(.segmented).labelsHidden().frame(width:209)
                 }.frame(height:56)
                 Divider()
