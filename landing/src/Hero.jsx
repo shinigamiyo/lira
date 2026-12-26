@@ -73,7 +73,7 @@ const trace=Array.from({length:201},(_,i)=>{
 }).join('')
 
 function Pocket(){
- return <a className="pocket" href="#demo" aria-label="Попробовать клавишу диктовки">
+ return <a className="pocket" href="#demo" aria-label="Посмотреть диктовку на Mac">
   <div className="folder-inner">
    <img className="file black-file" alt="" src="/media/panel-home-dark.webp"/>
    <img className="file white-file" alt="" src="/media/panel-models-light.webp"/>

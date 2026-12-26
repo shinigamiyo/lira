@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from "react"
 import {Hero,Links,covers,cover,repo,download,release} from "./Hero"
+import {Motion} from './Motion'
 import {Demo,Models,Tour} from "./Demo"
 import {PlusIcon,MinusIcon,ArrowUpIcon,ArrowUpRightIcon,GithubLogoIcon,AppleLogoIcon} from "@phosphor-icons/react"
 
@@ -71,6 +72,6 @@ export function App(){
  },[])
  return <><main>
   <Hero/>
-  <Demo/><Tour/><Models/><FAQ/>
+  <Motion/><Demo/><Tour/><Models/><FAQ/>
  </main><Install/></>
 }

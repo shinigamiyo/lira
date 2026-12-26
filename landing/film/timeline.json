@@ -1,0 +1,8 @@
+{
+  "length": 15.6, "fps": 30,
+  "s1":{"start":0,"press":1.02,"listen":1.46,"release":2.90,"zoom":3.10,"dive":3.68,"out":4.05},
+  "silk":{"enter":3.89,"full":4.04,"unfold":4.29,"pill":5.06,"lift":5.97,"insert":6.49,"hold":7.44},
+  "wide":{"reveal":7.28,"frame":9.01,"tilt":9.39},
+  "key":{"travel":9.40,"macro":10.63,"press":10.86,"touch":11.04,"release":11.52,"up":11.84},
+  "app":{"menu":10.73,"open":11.59,"pull":11.91,"full":13.95,"rest":15.6}
+}

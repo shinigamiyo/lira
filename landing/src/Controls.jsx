@@ -102,18 +102,19 @@ function MicKey(){
 }
 
 export function Demo(){
- return <section id="demo" className="demo" aria-labelledby="demo-title">
+ return <section id="key" className="demo" aria-labelledby="demo-title">
   <div className="demo-copy">
-   <div className="eyebrow">Как это работает</div>
-   <h2 id="demo-title">Диктовка<br/>одной клавишей</h2>
-   <p>На F5 вашего MacBook или Magic Keyboard есть значок микрофона? Назначьте эту клавишу для запуска диктовки в разделе <a href="#local">Lira → Диктовка</a>.</p>
-   <p id="gesture-hint">Поставьте курсор в поле, зажмите клавишу и говорите. Отпустите, чтобы вставить текст. Можно нажать коротко в начале и ещё раз в конце.</p>
+   <h2 id="demo-title">Достаточно одной клавиши</h2>
+   <p id="gesture-hint">Поставьте курсор в поле, зажмите клавишу микрофона и говорите. Отпустите, и Lira вставит фразу целиком. Отправляете её вы.</p>
+  </div>
+  <MicKey/>
+  <div className="demo-copy">
+   <p>На MacBook и Magic Keyboard со значком микрофона на F5 включите эту клавишу в <a href="#local">настройках Lira</a>. Чтобы диктовать без удержания, нажмите один раз в начале и ещё раз в конце.</p>
    <div className="shortcut">
-    <span>Сочетание по умолчанию</span>
+    <span>На любой клавиатуре</span>
     <div><kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>D</kbd></div>
    </div>
   </div>
-  <MicKey/>
  </section>
 }
 

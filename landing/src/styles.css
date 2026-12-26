@@ -233,28 +233,63 @@ footer{padding:6.7vw 3.2vw 3vw;background:#040b22 url('/media/dusk.webp') bottom
  footer{padding-inline:18px}
 }
 
+/* The cut begins as the frame enters the viewport. */
+.motion{
+ width:min(94%, 149svh, 1600px);
+ margin:clamp(36px,6.6vw,124px) auto 0;
+ scroll-margin-top:6svh;
+}
+.sky+.motion{margin-top:0}
+.film-frame{
+ position:relative;
+ aspect-ratio:16/9;
+ overflow:hidden;
+ border-radius:clamp(18px,2.4vw,48px);
+ isolation:isolate;
+ background:#def0ff;
+ transform:scale(calc(.91 + .09 * var(--arrival,1)));
+}
+.film-frame video,.film-frame img,.film-action{
+ display:block;position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;pointer-events:none;
+}
+.film-action{
+ display:flex;align-items:flex-end;justify-content:flex-end;
+ padding:clamp(10px,1.56vw,26px);
+ pointer-events:auto;border-radius:inherit
+}
+.film-action:focus-visible{outline-offset:-5px}
+.film-action span{
+ display:grid;place-items:center;
+ width:clamp(37px,3.55vw,52px);aspect-ratio:1;
+ border-radius:100%;background:#ffffffe8;color:#112536;
+ border:1px solid #fff9;box-shadow:0 2px 12px #11294114;
+ font-size:clamp(16px,1.46vw,23px);
+ transition:opacity .2s,transform .28s
+}
+.film-action:hover span{transform:scale(1.055)}
+.playing .film-action:not(:hover,:focus-visible) span{opacity:0}
+@media (hover:none){.playing .film-action span{opacity:0}}
+@media(max-width:760px){
+ .motion{width:calc(100% - 24px);scroll-margin-top:12svh}
+ .film-frame{aspect-ratio:1.43}
+}
+@media(prefers-reduced-motion:reduce){.film-frame{transform:none}}
+
 /* F5 */
 .demo{
- display:grid;
- width:min(calc(100% - var(--edge)*2),1520px);
- margin:var(--space) auto;
- grid-template-columns:42fr 58fr;
- align-items:center;
- gap:clamp(35px,6vw,120px);
- scroll-margin-top:clamp(8px,4.8vh,64px)
+ display:grid;justify-items:center;text-align:center;
+ padding:clamp(48px,6vw,114px) var(--edge) clamp(65px,8vw,140px);
+ gap:clamp(24px,2vw,34px)
 }
-.sky+.demo{margin-top:clamp(12px,2.4vw,48px)}
-.demo-copy{padding-left:clamp(0px,2.6vw,40px)}
-.demo-copy .eyebrow{justify-content:flex-start}
-.demo-copy h2{font-size:clamp(32px,3.98vw,66px);margin-bottom:.55em;line-height:1.04}
-.demo-copy p{max-width:29em;font-size:clamp(15px,1.22vw,20px)}
-.demo-copy p+p{margin-top:.95em}
-.demo-copy a{display:inline-block;color:var(--ink);border-bottom:1px solid #152f412e}
+.demo-copy{width:100%;max-width:49em}
+.demo-copy h2{margin:0 auto .42em;line-height:1.09}
+.demo-copy p{max-width:37em;margin:auto;font-size:clamp(15px,1.23vw,21px);text-wrap:balance}
+.demo-copy a{color:var(--ink);border-bottom:1px solid #152f412e}
 .demo-copy a:hover{border-color:currentColor}
 .shortcut{
- display:flex;flex-wrap:wrap;gap:.8em 1.6em;align-items:center;
- margin-top:2em;padding-top:1.5em;border-top:1px solid var(--line);
- color:var(--soft);font-size:clamp(13px,1.06vw,17px)
+ display:flex;flex-wrap:wrap;justify-content:center;gap:.8em 1em;
+ align-items:center;margin-top:1.55em;color:var(--soft);font-size:clamp(13px,1.06vw,17px)
 }
 .shortcut div{display:flex;gap:.38em;align-items:center}
 .shortcut kbd{
@@ -263,28 +298,16 @@ footer{padding:6.7vw 3.2vw 3vw;background:#040b22 url('/media/dusk.webp') bottom
  background:linear-gradient(180deg,#fff,#f8f9fa);font:inherit;font-weight:510;color:#19232c
 }
 .key-stage{
- --key:clamp(136px,14vw,236px);
+ --key:clamp(98px,8.5vw,142px);
  position:relative;display:grid;place-items:center;isolation:isolate;
- aspect-ratio:1.29;min-height:388px;overflow:hidden;
- border-radius:clamp(24px,2.6vw,50px);
- background:
-  radial-gradient(ellipse at 2% 5%,#ffda9d 0%,#ffebc4 15%,transparent 55%),
-  radial-gradient(ellipse at 10% 110%,#b5dfef 0%,transparent 50%),
-  radial-gradient(ellipse at 85% 4%,#e0dbff 10%,transparent 68%),
-  linear-gradient(140deg,#ffe4ee 29%,#b0d7fa 72%,#7dbaf3);
- box-shadow:inset 0 1px 3px #47658b17;
- color:#15243b
-}
-.key-stage::before{
- content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
- background:repeating-linear-gradient(90deg,#295b9440 0,transparent 11%,#fff5 32%,#fff2 51%,transparent 66%,#5358ac17 100%) 0 0/clamp(12px,1.38vw,22px) 100%;
- mask-image:linear-gradient(118deg,transparent 20%,#0001 44%,#000b 70%,black)
+ width:min(100%,760px);height:calc(var(--key) + 127px);padding-bottom:66px;
+ overflow:hidden;color:#15243b
 }
 .key-sound{
- position:absolute;pointer-events:none;width:110%;transform:translateY(-13%) scaleY(.26);
+ position:absolute;pointer-events:none;width:110%;transform:translateY(-17%) scaleY(.26);
  opacity:.65;transition:opacity .32s,transform .52s cubic-bezier(.16,.84,.27,1)
 }
-.key-stage:is(.holding,.latched) .key-sound{opacity:1;transform:translateY(-13%) scaleY(1.05)}
+.key-stage:is(.holding,.latched) .key-sound{opacity:1;transform:translateY(-17%) scaleY(1.05)}
 .key-stage:is(.holding,.latched) .key-sound path{
  transform-origin:center;
  animation:key-signal 1.9s ease-in-out var(--phase) infinite alternate
@@ -327,8 +350,8 @@ footer{padding:6.7vw 3.2vw 3vw;background:#040b22 url('/media/dusk.webp') bottom
 }
 .mic-key[aria-pressed=true] .key-face{transform:translateY(7%);color:#1062ce}
 .key-feedback,#key-privacy{position:absolute;left:4%;right:4%;text-align:center;line-height:1.3}
-.key-feedback{bottom:15%;display:flex;align-items:center;justify-content:center;gap:.4em;font-size:clamp(15px,1.4vw,21px);font-weight:550;letter-spacing:-.035em}
-#key-privacy{bottom:8%;color:#304a67;font-size:clamp(13px,1.02vw,17px);letter-spacing:-.012em}
+.key-feedback{bottom:31px;display:flex;align-items:center;justify-content:center;gap:.4em;font-size:clamp(15px,1.4vw,21px);font-weight:550;letter-spacing:-.035em}
+#key-privacy{bottom:7px;color:var(--soft);font-size:clamp(13px,1.02vw,17px);letter-spacing:-.012em}
 
 /* Native settings */
 .tour{
@@ -387,21 +410,12 @@ footer{padding:6.7vw 3.2vw 3vw;background:#040b22 url('/media/dusk.webp') bottom
 .tour figcaption a{gap:.42em;flex:none;font-weight:540;min-height:44px}
 .tour figcaption a:hover{text-decoration:underline;text-underline-offset:.2em}
 .tour figcaption svg{font-size:1.25em}
-@media(max-width:980px){
- .demo{gap:4vw;grid-template-columns:46fr 54fr}
- .demo-copy{padding:0}
- .key-stage{min-height:410px;aspect-ratio:auto;align-self:stretch}
- .shortcut{gap:.8em;margin-top:1.5em;padding-top:1.2em;justify-content:space-between}
-}
 @media(max-width:760px){
- .demo,.sky+.demo{grid-template-columns:1fr;gap:26px;margin:var(--space) auto}
- .sky+.demo{margin-top:24px}
- .demo-copy,.key-stage{width:100%;max-width:540px;margin:auto}
+ .demo{gap:16px}
  .demo-copy h2{font-size:clamp(32px,7.8vw,48px)}
- .demo-copy p{max-width:none}
- .key-stage{--key:clamp(118px,32vw,166px);min-height:0;aspect-ratio:1.22}
- .key-feedback{bottom:13%;font-size:clamp(13px,3.8vw,17px)}
- #key-privacy{bottom:5%;font-size:clamp(12px,3.2vw,14px)}
+ .key-feedback{font-size:clamp(13px,3.8vw,17px)}
+ #key-privacy{font-size:clamp(12px,3.2vw,14px)}
+ .key-sound{width:135%;top:calc(50% - 17vw)}
  .tour-toolbar{gap:12px}
  .tour-tabs{max-width:100%;font-size:clamp(12px,3.2vw,15px)}
  .tour-tabs button{padding-inline:.76em}
@@ -413,14 +427,13 @@ footer{padding:6.7vw 3.2vw 3vw;background:#040b22 url('/media/dusk.webp') bottom
  .tour{padding-inline:12px}
  .tour-tabs{width:100%}
  .tour-tabs button{padding-inline:.42em;flex:1}
- .key-stage{min-height:278px}
  .tour figcaption{padding:0 10px}
 }
 @media(max-width:359px){
  .tour-tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:22px;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){
- .key-stage:is(.holding,.latched) .key-sound{transform:translateY(-13%) scaleY(.8)}
+ .key-stage:is(.holding,.latched) .key-sound{transform:translateY(-17%) scaleY(.8)}
 }
 
 /* Align the desktop targets with the controls in the native 840 × 584 export. */
