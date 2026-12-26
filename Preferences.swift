@@ -73,10 +73,17 @@ enum WindowTheme: String, CaseIterable {
     @Published var page = Page.general
     @Published var positionTop = false
     @Published var timerVisible = true
-    @Published var windowTheme = WindowTheme.dark
+    @Published var windowTheme = WindowTheme.light
     @Published var style = 0
     @Published var enabled = true
     @Published var chord = Chord.d
+    @Published private(set) var liveTyping = false
+    @Published var recording = false
+    func chooseInput(_ live: Bool) {
+        guard !recording else {return}
+        liveTyping = live
+        UserDefaults.standard.set(live, forKey:"liveTyping")
+    }
 
     init(preview: Bool = false) {
         if preview {
@@ -88,9 +95,10 @@ enum WindowTheme: String, CaseIterable {
         }
         models = ModelLibrary()
         let defaults = UserDefaults.standard
+        liveTyping = defaults.bool(forKey:"liveTyping")
         positionTop = defaults.bool(forKey:"top")
         timerVisible = !defaults.bool(forKey:"hideTime")
-        windowTheme = WindowTheme(rawValue:defaults.string(forKey:"windowTheme") ?? "") ?? .dark
+        windowTheme = WindowTheme(rawValue:defaults.string(forKey:"windowTheme") ?? "") ?? .light
         style = defaults.integer(forKey:"pillStyle")
         enabled = !defaults.bool(forKey:"disableMic")
         chord = Chord(rawValue:defaults.string(forKey:"chord") ?? "") ?? .d
@@ -107,7 +115,14 @@ enum WindowTheme: String, CaseIterable {
     @Published var sendKeys = false
     @Published var hasLast = false
     @Published var lastMessage = ""
-    let demo = Bundle.main.url(forResource:"Lira",withExtension:"html")
+    let guide = Bundle.main.url(forResource:"Guide",withExtension:"html")
+    var usesMicKey: Bool {enabled && ax && micKeyRegistered}
+    var keyNote: String {
+        if !enabled {return "Для клавиатур Apple со значком микрофона на F5"}
+        if !ax {return "Для F5 нужен доступ к управлению Mac"}
+        if !micKeyRegistered {return "Микрофон на F5 не назначен"}
+        return mappedKeyboards == 1 ? "Назначена для диктовки на клавиатуре Apple" : "Работает на нескольких клавиатурах Apple"
+    }
     var onTheme: (WindowTheme) -> Void = {_ in}
     func chooseTheme(_ choice:WindowTheme) {
         windowTheme = choice
@@ -126,7 +141,7 @@ enum WindowTheme: String, CaseIterable {
         if modelError {return "Нет модели"}
         if !modelLoaded {return "Загрузка…"}
         if !permitsInput {return "Нужен доступ"}
-        if !keyAvailable && !(enabled && micKeyRegistered && ax) {return "Через меню"}
+        if !keyAvailable && !usesMicKey {return "Через меню"}
         return "Готово"
     }
     func refresh() {
@@ -303,297 +318,495 @@ extension Meter {
     }
 }
 
-struct PreferencesView: View {
-    @ObservedObject var prefs: Preferences
-    @StateObject private var example = Meter.sample()
-    @Environment(\.colorScheme) private var scheme
-    private var accent: Color {scheme == .dark ? sky : blue}
-    private var surface: Color {scheme == .dark ? Color(rgb:0x131A22) : .white}
-    private var backdrop: Color {scheme == .dark ? Color(rgb:0x090D12) : .white}
-    private var rail: Color {scheme == .dark ? Color(rgb:0x0E141B) : Color(rgb:0xF3F8FC)}
-    private var selected: Color {scheme == .dark ? Color(rgb:0x193449) : Color(rgb:0xDCEFFE)}
+// MARK: - Settings
 
-    private var themeSwitcher: some View {
-        HStack(spacing:2) {
-            ForEach(WindowTheme.allCases,id:\.self) { choice in
-                let active = prefs.windowTheme == choice
-                Button {prefs.chooseTheme(choice)} label: {
-                    Image(systemName:choice.symbol)
-                        .font(.system(size:13,weight:.medium))
-                        .frame(maxWidth:.infinity).frame(height:28)
-                        .foregroundStyle(active ? accent : .secondary)
-                        .background(active ? surface : .clear,in:RoundedRectangle(cornerRadius:7))
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                    .accessibilityLabel(choice.name)
-                    .accessibilityAddTraits(active ? .isSelected : [])
-                    .help(choice.name)
-            }
-        }.padding(3).background(Color.primary.opacity(0.066),in:RoundedRectangle(cornerRadius:10))
-            .accessibilityElement(children:.contain).accessibilityLabel("Тема окна")
+private struct PanelColors {
+    let dark: Bool
+    var text: Color {dark ? Color(rgb:0xF5F7FF) : Color(rgb:0x101823)}
+    var note: Color {dark ? Color(rgb:0xB8C6D9) : Color(rgb:0x47566D)}
+    var link: Color {dark ? Color(rgb:0x9CCEFF) : Color(rgb:0x1557A6)}
+    var surface: Color {dark ? Color(rgb:0x202B3D).opacity(0.94) : Color.white.opacity(0.86)}
+    var gloss: Color {Color.white.opacity(dark ? 0.13 : 0.62)}
+    var edge: Color {Color.white.opacity(dark ? 0.09 : 0.70)}
+    var selected: Color {Color(rgb:dark ? 0x9CCBFD : 0x92C6FF)}
+    var ready: Color {Color(rgb:dark ? 0x74E2CE : 0x087A67)}
+    var caution: Color {Color(rgb:dark ? 0xFFCA9F : 0x974200)}
+    var stripes: [Color] {[0x82BCFF,0xC4A5FA,0xF6AF7C,0x7FCBC8].map(Color.init(rgb:))}
+    var backdrop: [UInt32] {
+        dark ? [0x232235,0x23273A,0x1B3448, 0x181D2B,0x142135,0x21395A, 0x101620,0x101B2C,0x141C2D]
+             : [0xF4EFFC,0xE9EDFF,0xD6EEFF, 0xE5E8FF,0xD3E5FF,0xBFDEFF, 0xF1F4FF,0xEDF6FF,0xE0EEFF]
     }
+    var spectrum: [UInt32] {
+        dark ? [0x815341,0x544B70,0x65548B, 0x353853,0x234C70,0x345891, 0x243450,0x2F5186,0x336390]
+             : [0xFFBE83,0xF6D6D1,0xC4B6F9, 0xE3DEDF,0xAAD8EE,0xB1BDF8, 0xABBFFB,0x83B9F7,0x9ED6FF]
+    }
+}
 
+private struct Spectrum: View {
+    let colors: [UInt32]
+    var ribbed = true
     var body: some View {
-        HStack(spacing:0) {
-            VStack(alignment:.leading,spacing:0) {
-                HStack(spacing:10) {
-                    Image(nsImage:art("Brand")).resizable().frame(width:35,height:35)
-                    Text("Lira").font(.system(size:24,weight:.bold)).tracking(-1.1)
-                }.padding(.leading,10).padding(.bottom,29)
-                ForEach(Page.allCases,id:\.self) { page in
-                    Button { prefs.page = page } label: {
-                        HStack(spacing:10) {
-                            Image(systemName:page.symbol).font(.system(size:14,weight:.medium)).frame(width:20)
-                            Text(page.rawValue).font(.system(size:13,weight:prefs.page==page ? .semibold : .regular))
-                            Spacer()
-                            if (page == .access && prefs.missing > 0) || (page == .engine && prefs.modelError) {
-                                Image(systemName:"exclamationmark.circle.fill").foregroundStyle(accent).font(.system(size:12))
-                            }
-                        }.foregroundStyle(prefs.page == page ? accent : .primary)
-                            .padding(.horizontal,10).frame(height:36)
-                            .background(prefs.page == page ? selected : .clear,in:RoundedRectangle(cornerRadius:9))
-                            .contentShape(Rectangle())
-                    }.buttonStyle(.plain).padding(.bottom,4)
-                        .accessibilityAddTraits(prefs.page == page ? .isSelected : [])
+        MeshGradient(width:3,height:3,points:[
+            .init(0,0), .init(0.41,0), .init(1,0),
+            .init(0,0.44), .init(0.50,0.40), .init(1,0.54),
+            .init(0,1), .init(0.64,1), .init(1,1)
+        ],colors:colors.map(Color.init(rgb:)))
+        .overlay {
+            if ribbed {
+                Canvas { context,size in
+                    let step: CGFloat = 12
+                    let lens = Gradient(stops:[
+                        .init(color:Color.white.opacity(0.32),location:0),
+                        .init(color:Color.white.opacity(0.15),location:0.23),
+                        .init(color:Color.white.opacity(0.01),location:0.54),
+                        .init(color:Color(rgb:0x53498F).opacity(0.14),location:0.91),
+                        .init(color:Color(rgb:0x413464).opacity(0.06),location:1)
+                    ])
+                    for i in 0...Int(size.width/step) {
+                        let x = size.width - CGFloat(i + 1)*step
+                        context.fill(Path(CGRect(x:x,y:0,width:step,height:size.height)),
+                                     with:.linearGradient(lens,startPoint:CGPoint(x:x,y:0),endPoint:CGPoint(x:x+step,y:0)))
+                    }
                 }
-                Spacer()
-                themeSwitcher.padding(.horizontal,7).padding(.bottom,19)
-                if let url = prefs.demo {
-                    Button {NSWorkspace.shared.open(url)} label: {
-                        Label("Демо Lira", systemImage:"play.circle")
-                    }.buttonStyle(.plain).foregroundStyle(accent).padding(.horizontal,11).padding(.bottom,15).help("Открыть пример в браузере без записи голоса")
-                }
-                Divider().padding(.horizontal,10)
-                HStack(spacing:7) {
-                    Image(systemName:"macbook").font(.system(size:14))
-                    Text("Локально на Mac").font(.system(size:12,weight:.medium))
-                }.foregroundStyle(.secondary).padding(.leading,10).padding(.top,16)
+                .mask(LinearGradient(stops:[.init(color:.clear,location:0.54),
+                                             .init(color:.black,location:0.72),.init(color:.black,location:1)],
+                                     startPoint:.leading,endPoint:.trailing))
             }
-            .padding(.horizontal,12).padding(.top,51).padding(.bottom,22)
-            .frame(width:184).background(rail)
-            Rectangle().fill(Color.primary.opacity(0.075)).frame(width:1).background(rail)
-            VStack(alignment:.leading,spacing:18) {
-                HStack(spacing:8) {
-                    Text(prefs.page.rawValue).font(.system(size:25,weight:.bold)).tracking(-0.65)
-                    Spacer()
-                    Button {
-                        if prefs.modelError {prefs.page = .engine}
-                        else if !prefs.permitsInput {prefs.page = .access}
-                        else {prefs.page = .engine}
-                    } label: {
-                        HStack(spacing:6) {
-                            Image(systemName:prefs.state == "Готово" ? "checkmark.circle.fill" : "info.circle")
-                                .font(.system(size:12)).foregroundStyle(accent)
-                            Text(prefs.state).font(.system(size:12,weight:.medium))
-                        }.foregroundStyle(.secondary)
-                    }.buttonStyle(.plain).help("Состояние диктовки")
-                }
-                switch prefs.page {
-                case .general: general
-                case .bubble: bubble
-                case .access: permissions
-                case .engine: ModelSettings(prefs:prefs, library:prefs.models, accent:accent, surface:surface)
-                }
-                Spacer(minLength:0)
-            }.padding(.top,44).padding(.horizontal,28).padding(.bottom,18)
-                .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
-                .background(backdrop)
-        }.frame(width:700,height:510).ignoresSafeArea()
-            .tint(accent).font(.system(size:13))
+        }.accessibilityHidden(true)
     }
+}
 
-    private func group<Content:View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment:.leading,spacing:0,content:content).padding(.horizontal,16)
-            .frame(maxWidth:.infinity,alignment:.leading).background(surface,in:RoundedRectangle(cornerRadius:14))
-            .overlay(RoundedRectangle(cornerRadius:14).strokeBorder(.primary.opacity(0.07)))
+private struct PanelButton: ButtonStyle {
+    let palette: PanelColors
+    var filled = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration:Configuration) -> some View {
+        configuration.label
+            .font(.system(size:13,weight:.medium))
+            .foregroundStyle(filled ? ink : palette.text)
+            .padding(.horizontal,13).frame(height:34)
+            .background(filled ? palette.selected : palette.link.opacity(0.10),
+                        in:RoundedRectangle(cornerRadius:11,style:.continuous))
+            .opacity(!enabled ? 0.48 : configuration.isPressed ? 0.70 : 1)
     }
+}
 
-    private func detail(_ title:String, _ note:String) -> some View {
-        VStack(alignment:.leading,spacing:4) {
-            Text(title).font(.system(size:13,weight:.medium))
-            Text(note).font(.system(size:12)).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-        }
-    }
-
-    private func band<Content:View>(_ title:String, _ note:String, @ViewBuilder _ control:()->Content) -> some View {
-        HStack(spacing:12) {
-            detail(title,note).layoutPriority(1)
-            Spacer(minLength:1)
-            control().fixedSize()
-        }.frame(minHeight:63).padding(.vertical,4)
-    }
-    private func note(_ text:String, _ icon:String = "info.circle") -> some View {
-        HStack(alignment:.firstTextBaseline,spacing:8) {
-            Image(systemName:icon)
-            Text(text).lineSpacing(2).fixedSize(horizontal:false,vertical:true)
-        }.font(.system(size:12)).foregroundStyle(.secondary).padding(.horizontal,4)
-    }
-
-    private var sampleScene: some View {
-        GeometryReader { geo in
-            ZStack {
-                Image(nsImage:art((prefs.style==2 || (prefs.style==0 && scheme == .dark)) ? "Night" : "Meadow")).resizable().scaledToFill()
-                    .frame(width:geo.size.width,height:geo.size.height,alignment:.bottom)
-                VoicePill(meter:example,prefs:prefs).allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .environment(\.isEnabled,true)
-                    .offset(y:prefs.page == .bubble ? (prefs.positionTop ? -31 : 31) : -4)
-            }.frame(width:geo.size.width,height:geo.size.height)
-        }.frame(height:136).clipShape(RoundedRectangle(cornerRadius:14))
-            .accessibilityElement(children:.ignore).accessibilityLabel("Пример капсулы диктовки")
-    }
-    private var general: some View {
-        Group {
-            sampleScene
-            group {
-                band("Сочетание клавиш","Начать и закончить диктовку") {
-                    Picker("Сочетание",selection:Binding(get:{prefs.chord},set:{prefs.onShortcut($0)})) {
-                        ForEach(Chord.allCases,id:\.self){ chord in Text(chord.name).tag(chord) }
-                    }.labelsHidden().frame(width:124)
+private struct PanelSwitch: ToggleStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration:Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            Capsule()
+                .fill(configuration.isOn ? Color(rgb:0x337FEE) : Color.secondary.opacity(0.30))
+                .frame(width:40,height:24)
+                .overlay {
+                    Circle().fill(.white).shadow(color:.black.opacity(0.17),radius:1.6,y:1)
+                        .frame(width:20,height:20)
+                        .offset(x:configuration.isOn ? 8 : -8)
                 }
-                Divider()
-                band("Клавиша микрофона",prefs.enabled && !prefs.ax ? "Нужен доступ к управлению Mac" : !prefs.enabled ? "На совместимой клавиатуре Apple" : !prefs.micKeyRegistered ? "Клавиша не назначена" : "Клавиатур с назначением F18 · \(prefs.mappedKeyboards)") {
-                    Toggle("Клавиша микрофона",isOn:Binding(get:{prefs.enabled},set:{prefs.onSwitch($0)})).labelsHidden().toggleStyle(.switch)
-                }
-            }
-            if !prefs.shortcutError.isEmpty {
-                note(prefs.shortcutError,"exclamationmark.triangle")
-            } else if prefs.modelError || !prefs.permitsInput {
-                Button {prefs.page = prefs.modelError ? .engine : .access} label: {
-                    Label(prefs.modelError ? "Выбрать модель" : "Проверить разрешения",systemImage:"arrow.right.circle")
-                }.buttonStyle(.plain).foregroundStyle(accent)
-            } else {
-                note("Поставьте курсор в поле и нажмите \(prefs.chord.name). Слова появятся по ходу речи. Нажмите ещё раз, чтобы закончить.","text.cursor")
-            }
-        }
-    }
-    private var bubble: some View {
-        Group {
-            sampleScene
-            group {
-                HStack {
-                    Text("Расположение").fontWeight(.medium)
-                    Spacer()
-                    Picker("Расположение",selection:$prefs.positionTop) {
-                        Text("Сверху").tag(true)
-                        Text("Снизу").tag(false)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width:209)
-                }.frame(height:56)
-                Divider()
-                HStack {
-                    Text("Тема капсулы").fontWeight(.medium)
-                    Spacer()
-                    Picker("Тема",selection:$prefs.style) {
-                        Text("Авто").tag(0)
-                        Text("Светлая").tag(1)
-                        Text("Графит").tag(2)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width:209)
-                }.frame(height:56)
-                Divider()
-                HStack {
-                    Text("Показывать таймер").fontWeight(.medium)
-                    Spacer()
-                    Toggle("Показывать таймер",isOn:$prefs.timerVisible).labelsHidden().toggleStyle(.switch)
-                }.frame(height:56)
-            }.onChange(of:prefs.positionTop){_,_ in prefs.saveStyle()}
-                .onChange(of:prefs.style){_,_ in prefs.saveStyle()}
-                .onChange(of:prefs.timerVisible){_,_ in prefs.saveStyle()}
-            note("В режиме «Авто» капсула повторяет тему окна Lira.","eye")
-        }
-    }
-    private func permission(_ title:String,_ explanation:String,_ allowed:Bool,_ index:Int) -> some View {
-        band(title,explanation) {
-            if allowed {
-                Label("Разрешено",systemImage:"checkmark.circle.fill")
-                    .font(.system(size:12,weight:.medium)).foregroundStyle(accent)
-            } else {
-                Button(index == 0 && prefs.mic != .notDetermined ? "Открыть" : "Разрешить"){prefs.onAccess(index)}
-                    .accessibilityLabel("Настроить доступ. " + title)
-            }
-        }
-    }
-    private var permissions: some View {
-        Group {
-            Text("macOS").font(.system(size:13,weight:.semibold)).foregroundStyle(.secondary)
-            group {
-                permission("Микрофон","Слышать речь после запуска диктовки",prefs.mic == .authorized,0)
-                Divider()
-                permission("Управление Mac","Видеть поле и назначать клавишу микрофона",prefs.ax,1)
-                Divider()
-                permission("Ввод текста","Печатать в активном окне",prefs.sendKeys,2)
-            }
-            note("Если macOS просит подтвердить доступ, включите Lira в разделе «Конфиденциальность и безопасность». Вернувшись сюда, вы увидите новый статус.","lock")
-            Button("Обновить статус"){prefs.refresh()}
+                .animation(reduce ? nil : .easeInOut(duration:0.16),value:configuration.isOn)
+                .opacity(enabled ? 1 : 0.5)
+                .padding(.vertical,5).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn:configuration.$isOn) {configuration.label}.toggleStyle(.switch)
         }
     }
 }
 
-struct ModelSettings: View {
+private struct SettingRow<Control: View>: View {
+    let palette:PanelColors
+    let tint:Int
+    let title:String
+    let detail:String
+    @ViewBuilder var control: () -> Control
+    var body: some View {
+        HStack(spacing:12) {
+            Capsule().fill(palette.stripes[tint]).frame(width:3,height:37)
+            VStack(alignment:.leading,spacing:2) {
+                Text(title).font(.system(size:16,weight:.medium)).tracking(-0.4)
+                Text(detail).font(.system(size:12.5)).foregroundStyle(palette.note)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+            Spacer(minLength:0)
+            control().fixedSize()
+        }
+        .padding(.leading,11).padding(.trailing,16)
+        .frame(maxWidth:.infinity,minHeight:62,alignment:.leading)
+        .background(palette.surface,in:RoundedRectangle(cornerRadius:20,style:.continuous))
+    }
+}
+
+struct PreferencesView: View {
+    static let size = NSSize(width:840,height:584)
     @ObservedObject var prefs: Preferences
+    @Environment(\.colorScheme) private var scheme
+    @StateObject private var example = Meter.sample()
+    private var p:PanelColors {PanelColors(dark:scheme == .dark)}
+    private var needsModel:Bool {prefs.modelError || !prefs.modelLoaded}
+
+    var body: some View {
+        VStack(spacing:17) {
+            navigation
+            Group {
+                switch prefs.page {
+                case .general: general
+                case .bubble: capsulePage
+                case .access: accessPage
+                case .engine: ModelSettings(library:prefs.models,p:p)
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+        }
+        .padding(.horizontal,24).padding(.top,35).padding(.bottom,19)
+        .frame(width:Self.size.width,height:Self.size.height)
+        .background(Spectrum(colors:p.backdrop,ribbed:false))
+        .foregroundStyle(p.text).font(.system(size:14))
+        .tint(Color(rgb:0x3487EE))
+        .ignoresSafeArea()
+    }
+
+    private var navigation:some View {
+        HStack(spacing:10) {
+            HStack(spacing:7) {
+                Image(nsImage:art("Face")).renderingMode(.template).resizable().interpolation(.none)
+                    .frame(width:24,height:25).foregroundStyle(p.text).accessibilityHidden(true)
+                Text("Lira").font(.system(size:24,weight:.semibold)).tracking(-1.1)
+            }.padding(.leading,4)
+            Spacer(minLength:0)
+            HStack(spacing:2) {
+                ForEach(Page.allCases,id:\.self) { item in
+                    let selected = prefs.page == item
+                    let warning = (item == .access && !prefs.permitsInput) || (item == .engine && prefs.modelError)
+                    Button {prefs.page=item} label: {
+                        HStack(spacing:7) {
+                            Image(systemName:item.symbol).font(.system(size:15,weight:.medium))
+                                .frame(width:18,height:20)
+                                .overlay(alignment:.topTrailing) {
+                                    if warning {Circle().fill(p.caution).frame(width:7,height:7).offset(x:3,y:-2)}
+                                }
+                            Text(item.rawValue).font(.system(size:13.5,weight:.medium))
+                        }.fixedSize().padding(.horizontal,13).frame(height:36)
+                            .foregroundStyle(selected ? ink : p.text)
+                            .background(selected ? p.selected : Color.clear,in:Capsule())
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(item.rawValue + (warning ? ", требуется настройка" : ""))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }.padding(4).background(p.gloss,in:Capsule()).overlay(Capsule().strokeBorder(p.edge))
+                .accessibilityElement(children:.contain).accessibilityLabel("Раздел настроек")
+            Spacer(minLength:0)
+            HStack(spacing:2) {
+                ForEach(WindowTheme.allCases,id:\.self) { theme in
+                    let selected = prefs.windowTheme == theme
+                    Button {prefs.chooseTheme(theme)} label: {
+                        Image(systemName:theme.symbol).font(.system(size:14,weight:.medium))
+                            .frame(width:33,height:28)
+                            .foregroundStyle(selected ? p.text : p.note)
+                            .background(selected ? p.surface : Color.clear,in:Capsule())
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(theme.name).accessibilityLabel(theme.name)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }.padding(3).background(p.gloss,in:Capsule())
+                .accessibilityElement(children:.contain).accessibilityLabel("Тема окна")
+            if let url=prefs.guide {
+                Button {NSWorkspace.shared.open(url)} label: {
+                    Image(systemName:"questionmark").font(.system(size:17,weight:.medium))
+                        .frame(width:34,height:34).background(p.gloss,in:Circle())
+                }.help("Как пользоваться Lira").accessibilityLabel("Открыть справку").buttonStyle(.plain)
+            }
+        }.frame(height:44)
+    }
+
+    @ViewBuilder private var status:some View {
+        let attention = needsModel || !prefs.permitsInput
+        let label = HStack(spacing:7) {
+            Circle().fill(attention ? p.caution : p.ready).frame(width:7,height:7)
+            Text(prefs.state)
+            if attention { Image(systemName:"arrow.up.right").font(.system(size:10,weight:.semibold)) }
+        }.font(.system(size:13,weight:.medium)).padding(.horizontal,13).frame(height:34)
+            .background(p.gloss,in:Capsule())
+        if attention {
+            Button {prefs.page = needsModel ? .engine : .access} label: {label}
+                .buttonStyle(.plain).help(needsModel ? "Перейти к моделям" : "Проверить разрешения")
+        } else {label}
+    }
+
+    private var general:some View {
+        VStack(spacing:8) {
+            instructions.padding(.bottom,5)
+            SettingRow(palette:p,tint:0,title:"Клавиша микрофона на F5",detail:prefs.keyNote) {
+                Toggle("Клавиша микрофона на F5",isOn:Binding(get:{prefs.enabled},set:{prefs.onSwitch($0)}))
+                    .labelsHidden().toggleStyle(PanelSwitch()).disabled(prefs.recording)
+            }
+            SettingRow(palette:p,tint:1,title:"Сочетание клавиш",detail:prefs.shortcutError.isEmpty ? "Работает независимо от F5" : prefs.shortcutError) {
+                Menu {
+                    Picker("Сочетание клавиш",selection:Binding(get:{prefs.chord},set:{prefs.onShortcut($0)})) {
+                        ForEach(Chord.allCases,id:\.self){ chord in Text(chord.name).tag(chord) }
+                    }.pickerStyle(.inline)
+                } label: {
+                    HStack(spacing:7) {
+                        Text("Control + Option + " + prefs.chord.rawValue)
+                        Image(systemName:"chevron.up.chevron.down").font(.system(size:10,weight:.medium))
+                    }.padding(.horizontal,11).frame(height:33).background(p.link.opacity(0.09),in:Capsule())
+                }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).disabled(prefs.recording)
+                    .accessibilityLabel("Сочетание клавиш, " + prefs.chord.name)
+            }
+            SettingRow(palette:p,tint:2,title:"Живая печать",detail:prefs.liveTyping ? "Слова появляются в поле по ходу речи" : "Lira вставляет всю фразу после остановки") {
+                Toggle("Живая печать",isOn:Binding(get:{prefs.liveTyping},set:{prefs.chooseInput($0)}))
+                    .labelsHidden().toggleStyle(PanelSwitch()).disabled(prefs.recording)
+            }
+            Button {prefs.page = .engine} label: {
+                SettingRow(palette:p,tint:3,title:"Модель распознавания",detail:"Речь обрабатывается на этом Mac") {
+                    Text(prefs.modelError ? "Выбрать" : prefs.models.current?.name ?? "Выбрать").fontWeight(.medium)
+                    Image(systemName:"chevron.right").foregroundStyle(p.note).padding(.horizontal,7)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            HStack {
+                status
+                Spacer()
+                if prefs.hasLast || !prefs.lastMessage.isEmpty {lastPhrase.fixedSize()}
+            }.padding(.top,3)
+        }
+    }
+
+    private var instructions:some View {
+        let mic = prefs.usesMicKey
+        let key = mic ? "F5" : prefs.chord.name
+        let hasKey = prefs.keyAvailable || mic
+        let setup = needsModel || !prefs.permitsInput
+        let title = needsModel ? (prefs.modelError ? "Выберите модель" : "Загружаем модель") :
+            !prefs.permitsInput ? "Настройте доступ" : mic ? "Зажмите F5 и говорите" : hasKey ? "Удерживайте сочетание клавиш" : "Диктовка из меню"
+        let line = needsModel ? "Для распознавания речи нужна модель на этом Mac." :
+            !prefs.permitsInput ? "Проверьте разрешения, чтобы начать диктовку." :
+            hasKey ? (prefs.liveTyping ? "Слова появятся в поле по ходу речи. Отпустите клавишу в конце." :
+                "Отпустите клавишу, и Lira вставит фразу в выбранное поле.") :
+            "В меню Lira нажмите «Начать диктовку», а в конце выберите «Завершить диктовку»."
+        return HStack(spacing:12) {
+            VStack(alignment:.leading,spacing:6) {
+                Text(title).font(.system(size:31,weight:.medium)).tracking(-1.25)
+                Text(line).fixedSize(horizontal:false,vertical:true)
+                if setup {
+                    Button {prefs.page=needsModel ? .engine : .access} label: {
+                        Label(needsModel ? "Модели" : "Разрешения",systemImage:"arrow.up.right")
+                    }.buttonStyle(PanelButton(palette:p,filled:true))
+                } else if hasKey {
+                    Text("Чтобы не держать клавишу, нажмите один раз в начале и ещё раз в конце.")
+                        .font(.system(size:13))
+                }
+            }
+            Spacer(minLength:0)
+            if setup {
+                Image(systemName:needsModel ? "cpu" : "lock.shield")
+                    .font(.system(size:53,weight:.light)).frame(width:94).accessibilityHidden(true)
+            } else if hasKey {
+                keycap(key,mic:mic)
+            }
+        }
+        .padding(.leading,25).padding(.trailing,43).frame(maxWidth:.infinity,minHeight:140,maxHeight:.infinity)
+        .background(Spectrum(colors:p.spectrum))
+        .clipShape(RoundedRectangle(cornerRadius:26,style:.continuous))
+    }
+
+    private func keycap(_ key:String,mic:Bool) -> some View {
+        let corner = RoundedRectangle(cornerRadius:22,style:.continuous)
+        return Group {
+            if mic {
+                Image(systemName:"mic").font(.system(size:34,weight:.medium))
+                    .frame(width:94,height:88)
+                    .overlay(alignment:.bottomTrailing) {
+                        Text(key).font(.system(size:14,weight:.medium)).padding(.trailing,12).padding(.bottom,8)
+                    }
+            } else {
+                Text(key).font(.system(size:24,weight:.medium)).padding(.horizontal,16).frame(height:66)
+            }
+        }
+        .foregroundStyle(Color(rgb:0x1557A6))
+        .background(LinearGradient(colors:[.white,Color(rgb:0xF5F9FF)],startPoint:.top,endPoint:.bottom),in:corner)
+        .overlay(corner.strokeBorder(Color.white,lineWidth:2))
+        .background(corner.fill(Color(rgb:0xCCDBF1)).offset(y:5))
+        .shadow(color:Color(rgb:0x1C4073).opacity(0.25),radius:9,y:8)
+        .accessibilityElement(children:.ignore).accessibilityLabel(mic ? "Клавиша микрофона F5" : key)
+    }
+
+    private var lastPhrase:some View {
+        HStack(spacing:9) {
+            Text(prefs.lastMessage.isEmpty ? "Последняя фраза" : prefs.lastMessage)
+                .font(.system(size:12.5)).foregroundStyle(p.note)
+            Spacer(minLength:0)
+            if prefs.hasLast {
+                Button("Скопировать"){prefs.onCopy()}.buttonStyle(PanelButton(palette:p))
+                Button {prefs.onClear()} label: {
+                    Image(systemName:"trash").frame(width:31,height:32).contentShape(Rectangle())
+                }.buttonStyle(.plain).help("Забыть последнюю фразу").accessibilityLabel("Забыть последнюю фразу")
+            }
+        }.padding(.horizontal,5)
+    }
+
+    private func segments<Value:Hashable>(_ label:String,_ choices:[(Value,String)],_ binding:Binding<Value>) -> some View {
+        HStack(spacing:2) {
+            ForEach(choices,id:\.0) { choice in
+                let selected = binding.wrappedValue == choice.0
+                Button {binding.wrappedValue = choice.0} label: {
+                    Text(choice.1).font(.system(size:13,weight:.medium))
+                        .frame(maxWidth:.infinity,minHeight:29)
+                        .foregroundStyle(selected ? ink : p.text)
+                        .background(selected ? p.selected : Color.clear,in:Capsule())
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                 .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }.padding(3).background(p.link.opacity(0.08),in:Capsule())
+            .accessibilityElement(children:.contain).accessibilityLabel(label)
+    }
+
+    private var capsulePage:some View {
+        VStack(spacing:10) {
+            ZStack {
+                Spectrum(colors:p.spectrum)
+                VoicePill(meter:example,prefs:prefs)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                    .offset(y:prefs.positionTop ? -41 : 41)
+            }
+            .clipShape(RoundedRectangle(cornerRadius:28,style:.continuous))
+            .accessibilityElement(children:.ignore).accessibilityLabel("Предпросмотр капсулы")
+            SettingRow(palette:p,tint:0,title:"Положение",detail:"На экране Mac") {
+                segments("Положение",[(true,"Сверху"),(false,"Снизу")],$prefs.positionTop).frame(width:161)
+            }
+            SettingRow(palette:p,tint:1,title:"Таймер",detail:"Показывать время записи") {
+                Toggle("Показывать таймер",isOn:$prefs.timerVisible).labelsHidden().toggleStyle(PanelSwitch())
+            }
+            SettingRow(palette:p,tint:2,title:"Тема капсулы",detail:"В режиме «Авто» цвет зависит от темы окна Lira.") {
+                segments("Тема капсулы",[(0,"Авто"),(1,"Светлая"),(2,"Графит")],$prefs.style).frame(width:253)
+            }
+            HStack(spacing:18) {
+                Label(prefs.liveTyping ? "Завершить ввод" : "Сохранить в Lira без вставки",systemImage:"checkmark")
+                Label(prefs.liveTyping ? "Отменить остаток" : "Отменить диктовку",systemImage:"xmark")
+            }.font(.system(size:13)).foregroundStyle(p.note).frame(height:23)
+        }
+        .onChange(of:prefs.positionTop){_,_ in prefs.saveStyle()}
+        .onChange(of:prefs.style){_,_ in prefs.saveStyle()}
+        .onChange(of:prefs.timerVisible){_,_ in prefs.saveStyle()}
+    }
+
+    private func permission(_ title:String,_ explanation:String,_ allowed:Bool,_ index:Int) -> some View {
+        SettingRow(palette:p,tint:index,title:title,detail:explanation) {
+            if allowed {
+                Image(systemName:"checkmark.circle.fill").font(.system(size:23))
+                    .foregroundStyle(p.ready).accessibilityLabel("Разрешено")
+            } else {
+                Button(index == 0 && prefs.mic != .notDetermined ? "Открыть" : "Разрешить"){prefs.onAccess(index)}
+                    .buttonStyle(PanelButton(palette:p))
+                    .accessibilityLabel("Настроить доступ. " + title)
+            }
+        }
+    }
+
+    private var accessPage:some View {
+        VStack(alignment:.leading,spacing:11) {
+            HStack(spacing:20) {
+                VStack(alignment:.leading,spacing:8) {
+                    Text(prefs.permitsInput ? "Всё настроено" : "Разрешите доступ")
+                        .font(.system(size:31,weight:.medium)).tracking(-1.15)
+                    Text("Lira распознаёт речь на Mac. Микрофон включается по вашему запросу.")
+                }
+                Spacer()
+                Text("\(3-prefs.missing)/3").font(.system(size:56,weight:.light)).tracking(-2)
+                    .accessibilityLabel("Получено разрешений \(3-prefs.missing) из трёх")
+            }.padding(.leading,25).padding(.trailing,43)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
+                .background(Spectrum(colors:p.spectrum))
+                .clipShape(RoundedRectangle(cornerRadius:26,style:.continuous))
+            permission("Микрофон","Записывать голос во время диктовки",prefs.mic == .authorized,0)
+            permission("Управление Mac","Находить поле ввода и назначать клавишу микрофона",prefs.ax,1)
+            permission("Ввод текста","Вставлять фразу в выбранное поле",prefs.sendKeys,2)
+            HStack {
+                Text("Изменить доступ можно в настройках Mac в разделе «Конфиденциальность и безопасность».")
+                    .font(.system(size:13)).lineSpacing(2).foregroundStyle(p.note)
+                Spacer(minLength:16)
+                Button {prefs.refresh()} label: {
+                    Label("Обновить статус",systemImage:"arrow.clockwise")
+                }.buttonStyle(PanelButton(palette:p))
+            }.padding(.horizontal,7).padding(.top,4)
+        }
+    }
+}
+
+private struct ModelSettings: View {
     @ObservedObject var library: ModelLibrary
-    let accent: Color
-    let surface: Color
-    var memory:Int {Int(ProcessInfo.processInfo.physicalMemory/1_073_741_824)}
-    var tip:String {
-        if library.failed || !library.message.isEmpty {return library.message}
+    let p:PanelColors
+    private var memory:Int {Int(ProcessInfo.processInfo.physicalMemory/1_073_741_824)}
+    private var tip:String {
+        if !library.message.isEmpty {return library.message}
         let suggested = memory <= 8 ? "Whisper Base" : "Parakeet v3"
-        return "На Mac с \(memory) ГБ памяти начните с \(suggested). Новая модель включится после скачивания."
+        return library.current == nil ? "Для Mac с \(memory) ГБ памяти подойдёт \(suggested)." :
+           "Модели работают на Mac. После загрузки Lira переключится на выбранную модель."
     }
     var body: some View {
-        VStack(alignment:.leading,spacing:9) {
-            HStack(spacing:9) {
-                Image(systemName:library.failed ? "exclamationmark.triangle" : "cpu").foregroundStyle(accent)
-                Text(tip).font(.system(size:12)).lineSpacing(1).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                if let p=library.percent {
-                    ProgressView(value:Double(p), total:100).progressViewStyle(.linear).frame(width:105)
-                    Text("\(p)%").monospacedDigit().font(.system(size:12))
-                }
-            }.frame(maxWidth:.infinity,minHeight:31,alignment:.leading).padding(.horizontal,3)
-            VStack(spacing:0) {
-                ForEach(library.catalog) { model in
-                    if model.id != library.catalog.first?.id {Divider().padding(.horizontal,14)}
-                    row(model)
-                }
-            }.background(surface,in:RoundedRectangle(cornerRadius:14))
-                .overlay(RoundedRectangle(cornerRadius:14).strokeBorder(.primary.opacity(0.065)))
+        VStack(alignment:.leading,spacing:13) {
             HStack(spacing:10) {
-                Text(prefs.lastMessage.isEmpty ? "Последняя фраза" : prefs.lastMessage)
-                    .foregroundStyle(.secondary).font(.system(size:12)).lineLimit(1)
-                Spacer(minLength:0)
-                Button("Скопировать"){prefs.onCopy()}
-                Button {prefs.onClear()} label: {Image(systemName:"trash")}.help("Забыть последнюю фразу").accessibilityLabel("Забыть фразу")
-            }.disabled(!prefs.hasLast).controlSize(.small).padding(.horizontal,4).frame(height:29)
+                Image(systemName:library.failed ? "exclamationmark.triangle" : "internaldrive")
+                Text(tip).font(.system(size:13)).fixedSize(horizontal:false,vertical:true)
+                if let progress=library.percent {
+                    Spacer()
+                    ProgressView(value:Double(progress),total:100).progressViewStyle(.linear).frame(width:112)
+                    Text("\(progress)%").monospacedDigit()
+                }
+            }.foregroundStyle(library.failed ? p.caution : p.note)
+                .frame(minHeight:30).padding(.horizontal,6)
+            ViewThatFits(in:.vertical) {
+                cards
+                ScrollView {cards}
+            }
+        }
+    }
+
+    private var cards: some View {
+        Grid(horizontalSpacing:12,verticalSpacing:12) {
+            ForEach(0..<((library.catalog.count+1)/2),id:\.self) { i in
+                GridRow {
+                    row(library.catalog[2*i])
+                    if 2*i+1 < library.catalog.count {row(library.catalog[2*i+1])}
+                }
+            }
         }
     }
 
     private func row(_ model:SpeechModel) -> some View {
-        let local=library.installed.contains(model.id)
-        let active=library.current?.id == model.id
-        return HStack(spacing:10) {
-            Image(systemName:model.kind == 0 ? "waveform" : "waveform.badge.mic")
-                .font(.system(size:15,weight:.medium)).foregroundStyle(active ? accent : .secondary)
-                .frame(width:30,height:30).background((active ? accent : Color.secondary).opacity(0.09),in:RoundedRectangle(cornerRadius:8))
-            VStack(alignment:.leading,spacing:2) {
-                Text(model.name).font(.system(size:13,weight:.semibold))
-                Text(model.detail).font(.system(size:11)).foregroundStyle(.secondary)
+        let local = library.installed.contains(model.id)
+        let active = library.current?.id == model.id
+        return VStack(alignment:.leading,spacing:9) {
+            HStack(spacing:10) {
+                Text(model.name).font(.system(size:20,weight:.medium)).tracking(-0.65)
+                Spacer()
+                Text(model.size).font(.system(size:13)).foregroundStyle(p.note)
             }
-            Spacer(minLength:1)
-            Text(model.size).font(.system(size:12)).monospacedDigit().foregroundStyle(.secondary)
-            HStack {
+            Text(model.detail).font(.system(size:13)).foregroundStyle(p.note)
+            Spacer(minLength:0)
+            HStack(spacing:8) {
                 if active {
-                    Label("Активна",systemImage:"checkmark.circle.fill").foregroundStyle(accent).font(.system(size:12,weight:.semibold))
+                    Label("Выбрана",systemImage:"checkmark.circle.fill")
+                        .font(.system(size:14,weight:.medium))
                 } else if library.pending?.id == model.id {
-                    if library.percent != nil {Button("Отменить"){library.cancel()}}
-                    else {ProgressView().controlSize(.small)}
+                    if library.percent != nil {
+                        Button("Отменить загрузку"){library.cancel()}.buttonStyle(PanelButton(palette:p))
+                    } else {ProgressView().controlSize(.small)}
                 } else {
                     Button {library.choose(model)} label: {
-                        Label(local ? "Включить" : "Скачать",systemImage:local ? "play.fill" : "arrow.down.to.line")
-                            .font(.system(size:12,weight:.medium)).frame(minWidth:82)
-                    }.help(local ? "Использовать файлы на Mac" : "Скачать с Hugging Face и включить")
+                        Label(local ? "Включить" : "Скачать",systemImage:local ? "checkmark" : "arrow.down.to.line")
+                    }.buttonStyle(PanelButton(palette:p))
+                        .help(local ? "Использовать файлы на Mac" : "Скачать с Hugging Face и включить")
                         .accessibilityLabel((local ? "Включить " : "Скачать и включить ") + model.name)
                         .disabled(library.pending != nil)
                 }
-            }.frame(width:106)
-        }.padding(.leading,14).padding(.trailing,10).frame(height:49)
+                Spacer()
+                if local {Text("На Mac").font(.system(size:12.5)).foregroundStyle(active ? p.text : p.note)}
+            }.frame(height:34)
+        }.padding(.horizontal,18).padding(.vertical,16).frame(height:124)
+            .background {
+                if active {Spectrum(colors:p.spectrum)}
+                else {p.surface}
+            }.clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
     }
 }

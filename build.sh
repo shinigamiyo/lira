@@ -12,15 +12,14 @@ out="$stage/Lira.app"
 app="$out/Contents"
 mkdir -p "$app/MacOS" "$app/Resources/Licenses" Previews
 python3 scripts/runtime.py "$app/Frameworks"
-cp AppArt/{Lira.icns,Brand.png,Meadow.png,Night.png,Face.png} "$app/Resources/"
-cp LICENSE NOTICE.md ThirdParty/*.txt web/public/assets/{Onest-LICENSE.txt,licenses.txt} "$app/Resources/Licenses/"
+cp AppArt/{Lira.icns,Brand.png,Face.png} "$app/Resources/"
+cp LICENSE NOTICE.md ThirdParty/*.txt "$app/Resources/Licenses/"
 cp packaging/Info.plist "$app/Info.plist"
 if [[ -n "${LIRA_BUNDLE_ID:-}" ]]; then
   plutil -replace CFBundleIdentifier -string "$LIRA_BUNDLE_ID" "$app/Info.plist"
 fi
 plutil -lint "$app/Info.plist"
-python3 web/offline.py
-cp Models.json web/Lira.html "$app/Resources/"
+cp Models.json packaging/Guide.html "$app/Resources/"
 xcrun clang -target "$target" -O3 -c speech.c -o "$stage/speech.o"
 xcrun clang -target "$target" -fobjc-arc -O2 -c keys.m -o "$stage/keys.o"
 xcrun clang -target "$target" -fobjc-arc -O2 -c audio.m -o "$stage/audio.o"

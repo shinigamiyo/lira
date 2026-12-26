@@ -132,8 +132,8 @@ export function Tour(){
  const [color,name]=themes[tone]
  const image='/media/panel-'+id+'-'+color+'.webp'
  return <section className={'tour center '+color} id="local" aria-labelledby="tour-title">
-  <div className="eyebrow">Предпросмотр</div>
-  <h2 id="tour-title">Новые настройки Lira</h2>
+  <div className="eyebrow">Приложение</div>
+  <h2 id="tour-title">Настройте Lira под себя</h2>
   <div className="tour-panel">
    <div className="tour-toolbar">
     <div className="tour-tabs" role="group" aria-label="Раздел настроек">

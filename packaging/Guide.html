@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Как пользоваться Lira</title>
+  <style>
+    :root {
+      --sky: #c4deee;
+      --light: #f7f1fb;
+      --blue: #90d1e9;
+      --ink: #101923;
+      --text: #334351;
+      --paper: rgb(255 255 255 / 82%);
+      --line: rgb(40 73 97 / 15%);
+      --edge: rgb(255 255 255 / 62%);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --sky: #192735;
+        --light: #433949;
+        --blue: #214859;
+        --ink: #f4f8fc;
+        --text: #c9d6e2;
+        --paper: rgb(20 30 42 / 84%);
+        --line: rgb(198 221 243 / 17%);
+        --edge: rgb(213 230 246 / 10%);
+      }
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: radial-gradient(ellipse at 86% 13%, var(--light), transparent 49%),
+                  radial-gradient(ellipse at 8% 0%, var(--blue), transparent 60%), var(--sky);
+      min-height: 100vh;
+      font: 1rem/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      letter-spacing: -.012em;
+    }
+    main { max-width: 57rem; margin: auto; padding: clamp(1rem, 4vw, 3rem) }
+    h1, h2, h3, b, kbd { color: var(--ink); font-weight: 550; margin: 0 }
+    h1 { font-size: clamp(2.6rem, 7vw, 4rem); line-height: 1; letter-spacing: -.065em; font-weight: 660 }
+    h2 { font-size: 1.65rem; letter-spacing: -.04em; font-weight: 475 }
+    h3 { font-size: 1.14rem; letter-spacing: -.025em }
+    p { margin: .4rem 0 0; text-wrap: pretty }
+    header { display: flex; align-items: center; gap: 1rem }
+    header span {
+      padding: .3rem .85rem;
+      border: 1px solid var(--edge);
+      border-radius: 2rem;
+      color: var(--ink);
+      background: linear-gradient(115deg, var(--edge), transparent);
+      font-size: .9rem;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 0 1.2rem;
+      padding: 2rem 0;
+    }
+    .hero h2 { align-self: end; font-size: clamp(2.25rem, 6vw, 3.4rem); line-height: 1.08; font-weight: 350 }
+    .hero p { align-self: start; margin-top: .8rem; font-size: 1.1rem; max-width: 30rem }
+    .mic {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: clamp(8.5rem, 22vw, 11rem);
+      aspect-ratio: 1.18;
+      color: #202735;
+      border: 1px solid #ffffffce;
+      border-radius: 23%;
+      background: radial-gradient(ellipse at 5% 8%, #ffcd99, transparent 62%),
+                  radial-gradient(ellipse at 80% 6%, #e8cefa, transparent 65%),
+                  linear-gradient(145deg, #ffe9e2, #99d9ff);
+      box-shadow: inset 0 2px 6px #ffffffbf, 0 4px 0 #c6dcec, 0 6px 0 #9ab6cd, 0 18px 22px -7px #1c476544;
+      overflow: hidden;
+      transform: rotate(6deg);
+      margin-right: .55rem;
+    }
+    .mic::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(90deg, #42328829, transparent 3px, #fff6 7px, transparent 9px);
+      mask-image: linear-gradient(90deg, transparent 54%, black 97%);
+    }
+    .mic svg { width: 40%; margin-bottom: 12% }
+    .mic span { position: absolute; bottom: 8%; font-size: 1.05rem }
+    .sheet {
+      padding: clamp(1.05rem, 3vw, 1.6rem);
+      background: var(--paper);
+      border: 1px solid var(--edge);
+      border-radius: 1.55rem;
+    }
+    .pair { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem }
+    .gestures { gap: 1.5rem; border-bottom: 1px solid var(--line); padding-bottom: 1.1rem; margin-bottom: 1.1rem }
+    .after { margin-top: 1rem }
+    kbd {
+      display: inline-block;
+      font: 500 .9rem -apple-system, system-ui, sans-serif;
+      border-radius: .4rem;
+      padding: .1rem .35rem;
+      border: 1px solid var(--line);
+      box-shadow: 0 1px var(--line);
+    }
+    .shortcut { white-space: nowrap }
+    .details { margin-top: 1rem }
+    .stack { display: grid; gap: 1rem }
+    .details p + p { margin-top: .9rem }
+    @media (max-width: 40rem) {
+      .hero { grid-template-columns: 1fr auto; gap: .25rem .4rem; padding: 1.25rem 0 }
+      .hero h2 { align-self: center; font-size: clamp(1.7rem, 9vw, 2.4rem) }
+      .hero p { grid-column: 1 / -1 }
+      .mic { grid-row: 1; width: 5.2rem; margin-right: .25rem }
+      .mic span { font-size: .75rem }
+      .pair { grid-template-columns: 1fr }
+      .gestures { gap: 1rem }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Lira</h1>
+      <span>Справка для Mac</span>
+    </header>
+    <section aria-labelledby="dictation">
+      <div class="hero">
+        <h2 id="dictation">Диктовка</h2>
+        <div class="mic" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <rect x="17" y="4" width="14" height="26" rx="7"/>
+            <path d="M10 22v1a14 14 0 0 0 28 0v-1M24 37v6m-7 0h14"/>
+          </svg>
+          <span>F5</span>
+        </div>
+        <p>Если на F5 клавиатуры Apple есть значок микрофона, включите переключатель «Клавиша микрофона» в разделе «Диктовка». Поставьте курсор в нужное поле.</p>
+      </div>
+      <div class="sheet">
+        <div class="pair gestures">
+          <div>
+            <h3>Удерживайте</h3>
+            <p>Зажмите клавишу и говорите. Отпустите, когда закончите.</p>
+          </div>
+          <div>
+            <h3>Или нажмите коротко</h3>
+            <p>Нажмите один раз для начала записи. Чтобы закончить, нажмите ещё раз.</p>
+          </div>
+        </div>
+        <p>Оба способа работают и с сочетанием клавиш. По умолчанию это
+          <span class="shortcut"><kbd>⌃ Control</kbd> <kbd>⌥ Option</kbd> <kbd>D</kbd></span>.
+          Если оно занято, выберите другое в разделе «Диктовка».</p>
+        <p class="after">Обычно Lira вставляет всю фразу после остановки. Чтобы слова появлялись в поле по ходу речи, включите «Живую печать». Сообщение вы отправляете сами.</p>
+      </div>
+    </section>
+    <div class="pair details">
+      <section class="sheet">
+        <h2>Капсула</h2>
+        <p>Во время записи на экране появится небольшая панель. В разделе «Капсула» можно сменить тему, переместить панель вверх или вниз и скрыть таймер.</p>
+        <p><b>Галочка</b> сохраняет фразу без вставки. Нажмите значок Lira в строке меню и выберите «Скопировать последний текст».</p>
+        <p><b>Крестик</b> отменяет диктовку.</p>
+        <p>При живой печати галочка завершает ввод, а крестик отменяет только остаток. Уже вставленные слова останутся в поле.</p>
+      </section>
+      <div class="stack">
+        <section class="sheet">
+          <h2>Модели</h2>
+          <p>Для первой диктовки выберите модель с поддержкой вашего языка и дождитесь загрузки. Lira распознаёт речь на Mac.</p>
+        </section>
+        <section class="sheet">
+          <h2>Разрешения</h2>
+          <p>Разрешите Lira использовать микрофон для записи. Доступ к управлению Mac нужен для выбора поля и назначения клавиши с микрофоном. Разрешите ввод текста, чтобы Lira могла вставить фразу.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

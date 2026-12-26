@@ -55,7 +55,7 @@ final class Meter: ObservableObject {
     let meter=Meter()
     let panel=NSPanel(contentRect:NSMakeRect(0,0,530,102),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
     let status=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
-    var recorder:Microphone?
+    var recorder:Microphone? {didSet {prefs.recording = recorder != nil}}
     var typing:DraftSession?
     var delivery = DeliveryStatus()
     var decodeGap = false
@@ -138,7 +138,7 @@ final class Meter: ObservableObject {
         prefs.onShortcut={ [weak self] chord in self?.chooseChord(chord) }
         prefs.onAccess={ [weak self] index in self?.request(index) }
         prefs.onCopy={ [weak self] in self?.copyLast() }
-        prefs.onClear={ [weak self] in self?.last="";self?.prefs.lastMessage="Фраза удалена из памяти Lira" }
+        prefs.onClear={ [weak self] in self?.last="";self?.prefs.lastMessage="Последняя фраза удалена из Lira" }
         chooseChord(prefs.chord)
         syncKeys()
         Timer.scheduledTimer(withTimeInterval:3,repeats:true){ [weak self] _ in
@@ -174,7 +174,7 @@ final class Meter: ObservableObject {
         let result=RegisterEventHotKey(chord.code,UInt32(controlKey|optionKey),
             EventHotKeyID(signature:1234,id:chord.code+100),GetApplicationEventTarget(),0,&next)
         guard result==noErr,let next else {
-            prefs.shortcutError="Сочетание занято. Выберите другое или запустите диктовку через меню."
+            prefs.shortcutError="Сочетание \(chord.name) занято. Выберите другое."
             return
         }
         if let old=fallback {UnregisterEventHotKey(old)}
@@ -223,7 +223,7 @@ final class Meter: ObservableObject {
             if prefs.missing > 0 {add("Проверить разрешения…","lock.shield",#selector(showAccess))}
             let modelName = prefs.models.current?.name ?? "Выбрать модель…"
             add(modelName,"cpu",#selector(showModels))
-            let live = UserDefaults.standard.bool(forKey:"liveTyping")
+            let live = prefs.liveTyping
             let mode = add("Живая печать","keyboard",#selector(toggleLive))
             mode.state = live ? .on : .off
             mode.toolTip = "Если выключено, текст появится в поле целиком после остановки."
@@ -252,8 +252,7 @@ final class Meter: ObservableObject {
         prefs.saveStyle()
     }
     @objc func toggleLive() {
-        let defaults = UserDefaults.standard
-        defaults.set(!defaults.bool(forKey:"liveTyping"),forKey:"liveTyping")
+        prefs.chooseInput(!prefs.liveTyping)
     }
     @objc func togglePaste() {
         let defaults = UserDefaults.standard
@@ -266,7 +265,7 @@ final class Meter: ObservableObject {
         prefs.refresh()
         prefs.models.refresh()
         if settingsWindow == nil {
-            let window=SettingsWindow(contentRect:NSMakeRect(0,0,700,510),
+            let window=SettingsWindow(contentRect:NSRect(origin:.zero,size:PreferencesView.size),
                 styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView], backing:.buffered,defer:false)
             window.appearance=prefs.windowTheme.appearance
             window.title="Настройки Lira"
@@ -284,9 +283,9 @@ final class Meter: ObservableObject {
             window.setFrameAutosaveName("LiraPreferences")
             var frame = window.frame
             let top = frame.maxY
-            frame.size = NSSize(width:700,height:510)
+            frame.size = PreferencesView.size
             frame.origin.y = top-frame.height
-            window.setFrame(frame,display:false)
+            window.setFrame(window.constrainFrameRect(frame,to:window.screen),display:false)
             settingsWindow=window
         }
         NSApp.activate()
@@ -376,7 +375,7 @@ final class Meter: ObservableObject {
         let dest = Destination(targetPID)
         let stream = Speech()
         let mic = Microphone(stream)
-        let writer = DraftSession(field:dest,initial:dest.initial,afterStop:!UserDefaults.standard.bool(forKey:"liveTyping")) { [weak self,weak stream] result in
+        let writer = DraftSession(field:dest,initial:dest.initial,afterStop:!prefs.liveTyping) { [weak self,weak stream] result in
             guard let self,let stream,self.speech === stream else { return }
             if let reason = result.failure, self.delivery.failure != reason {
                 NSLog("Lira input: %@", reason)
@@ -463,6 +462,7 @@ final class Meter: ObservableObject {
         }
         mic.stop()
         recorder = nil
+        meter.notice = ""
         let image = art("Face")
         image.size = NSSize(width:15,height:16)
         image.isTemplate = true
@@ -514,27 +514,15 @@ if CommandLine.arguments.contains("--preview"){
             try png.write(to:URL(fileURLWithPath:"Previews/"+name+".png"))
         }
         @MainActor func render<V:View>(_ view:V,_ name:String, dark:Bool=false) throws {
-            let frame=NSRect(x:0,y:0,width:700,height:510)
-            let window=NSWindow(contentRect:frame,styleMask:[.borderless],backing:.buffered,defer:false)
-            window.appearance=NSAppearance(named:dark ? .darkAqua : .aqua)
-            window.isReleasedWhenClosed=false
-            let host=NSHostingView(rootView:view.environment(\.colorScheme,dark ? .dark : .light))
-            window.contentView=host
-            host.frame=frame
-            host.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            RunLoop.main.run(until:Date(timeIntervalSinceNow:0.14))
-            guard let bitmap=host.bitmapImageRepForCachingDisplay(in:frame) else {return}
-            host.cacheDisplay(in:frame,to:bitmap)
-            if let png=bitmap.representation(using:.png,properties:[:]) {
-                try png.write(to:URL(fileURLWithPath:"Previews/"+name+".png"))
-            }
-            window.close()
+            // Match Retina scale even when the current monitor has a 1x backing store.
+            let themed = view.environment(\.colorScheme,dark ? .dark : .light)
+                .environment(\.displayScale,2).environment(\.appearsActive,true)
+            try export(themed,name)
         }
         if CommandLine.arguments.contains("--silk") {
             prefs.style = 2
             let sample = Meter.sample()
-            let words = "Давай обсудим план проекта и выберем время для встречи.".split(separator:" ")
+            let words = "Удерживайте клавишу микрофона и отпустите её после диктовки.".split(separator:" ")
             let starts:[Double] = [0,0.42,0.81,1.3,1.85,2.38,3.32,3.8,4.35]
             for i in 0..<90 {
                 let t = Double(i)/15
@@ -555,10 +543,39 @@ if CommandLine.arguments.contains("--preview"){
                 try render(PreferencesView(prefs:prefs),name,dark:dark)
             }
         }
+        if CommandLine.arguments.contains("--settings") {
+            precondition(prefs.usesMicKey && prefs.state == "Готово")
+            prefs.enabled=false
+            precondition(!prefs.usesMicKey && prefs.state == "Готово")
+            prefs.page = .general; prefs.windowTheme = .light
+            prefs.chord = .space
+            try render(PreferencesView(prefs:prefs),"Alternative")
+            prefs.enabled=true
+            prefs.mappedKeyboards=0
+            precondition(!prefs.usesMicKey && prefs.state=="Готово")
+            prefs.keyAvailable=false
+            precondition(prefs.state=="Через меню")
+            prefs.keyAvailable=true
+            prefs.style=1
+            try export(VoicePill(meter:Meter.sample(),prefs:prefs).frame(width:388,height:106),"Silk")
+            prefs.style=0
+            prefs.mappedKeyboards=0; prefs.chord = .space; prefs.ax=false; prefs.hasLast=true
+            prefs.shortcutError="Сочетание \(Chord.d.name) занято. Выберите другое."
+            precondition(!prefs.usesMicKey && prefs.state == "Нужен доступ")
+            try render(PreferencesView(prefs:prefs),"Shortcut")
+            prefs.page = .access; prefs.mic = .notDetermined; prefs.sendKeys=false
+            try render(PreferencesView(prefs:prefs),"Access")
+            prefs.page = .general; prefs.keyAvailable=false; prefs.modelLoaded=false; prefs.modelError=true
+            precondition(prefs.state == "Нет модели")
+            try render(PreferencesView(prefs:prefs),"Setup")
+            prefs.page = .bubble; prefs.positionTop=true; prefs.style=2; prefs.timerVisible=false
+            try render(PreferencesView(prefs:prefs),"Position")
+            return
+        }
         try export(VoicePill(meter:Meter.sample(),prefs:prefs).frame(width:530,height:102),"Lira")
         let speech = Meter.sample()
         speech.seconds = 74
-        speech.notice = VoicePill.lines("Давай обсудим план проекта и выберем время для встречи.")
+        speech.notice = VoicePill.lines("Удерживайте клавишу микрофона и отпустите её после диктовки.")
         let long = VoicePill.lines(String(repeating:"Предыдущие слова ",count:30) + "виден конец фразы")
         precondition(long.hasSuffix("виден конец фразы") || long.replacingOccurrences(of:"\n",with:" ").hasSuffix("виден конец фразы"))
         precondition(long.split(separator:"\n").count == 2)

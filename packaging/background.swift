@@ -2,7 +2,8 @@
 import AppKit
 
 let output = URL(fileURLWithPath:CommandLine.arguments[1], isDirectory:true)
-let coast = NSImage(contentsOfFile:"AppArt/Meadow.png")!
+let sky = NSGradient(starting:NSColor(srgbRed:0.80,green:0.91,blue:1,alpha:1),
+                     ending:NSColor(srgbRed:0.98,green:0.99,blue:1,alpha:1))!
 let frame = NSRect(x:0, y:0, width:640, height:368)
 
 func line(_ string: String, top: CGFloat, size: CGFloat, weight: NSFont.Weight, color: NSColor) {
@@ -20,20 +21,22 @@ for scale in 1...2 {
     NSGraphicsContext.saveGraphicsState()
     let context=NSGraphicsContext(bitmapImageRep:bitmap)!
     NSGraphicsContext.current=context
-    context.imageInterpolation = .high
-    coast.draw(in:frame)
+    sky.draw(in:frame, angle:-90)
     line("Установка Lira", top:25, size:27, weight:.bold, color:NSColor(srgbRed:0.03,green:0.08,blue:0.14,alpha:1))
-    line("Перетащи Lira в папку «Программы»", top:63, size:16, weight:.medium,
+    line("Перетащите Lira в папку «Программы»", top:63, size:16, weight:.medium,
         color:NSColor(srgbRed:0.15,green:0.26,blue:0.37,alpha:1))
     let blue=NSColor(srgbRed:0.06,green:0.44,blue:0.83,alpha:1)
-    let arrow = ["          #    ","           #   ","            #  ","             # ",
-                 "# # ###########","             # ","            #  ","           #   ","          #    "]
-    for (row,pixels) in arrow.enumerated() {
-        for (col,pixel) in pixels.enumerated() where pixel=="#" {
-            blue.withAlphaComponent(col == 0 ? 0.26 : col == 2 ? 0.57 : 1).setFill()
-            NSRect(x:290+4*col, y:216-4*row, width:4, height:4).fill()
-        }
-    }
+    let arrow = NSBezierPath()
+    arrow.lineCapStyle = .round
+    arrow.lineJoinStyle = .round
+    arrow.lineWidth = 3.5
+    arrow.move(to:NSPoint(x:290,y:201))
+    arrow.line(to:NSPoint(x:350,y:201))
+    arrow.move(to:NSPoint(x:336,y:215))
+    arrow.line(to:NSPoint(x:350,y:201))
+    arrow.line(to:NSPoint(x:336,y:187))
+    blue.setStroke()
+    arrow.stroke()
     context.flushGraphics()
     NSGraphicsContext.restoreGraphicsState()
     let name = scale == 1 ? "install.png" : "install@2x.png"

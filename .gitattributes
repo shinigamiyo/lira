@@ -1,9 +1,9 @@
 * text=auto eol=lf
 api.h linguist-vendored -text
 ThirdParty/* linguist-vendored
-web/public/index.html linguist-generated
-web/public/lira.js linguist-generated
-web/public/assets/licenses.txt linguist-vendored
+landing/public/licenses/* linguist-vendored
+*.mp4 binary
+*.gif binary
 *.png binary
 *.jpg binary
 *.webp binary

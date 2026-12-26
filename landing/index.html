@@ -3,10 +3,29 @@
  <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <meta name="robots" content="noindex,nofollow,noarchive"/>
-  <meta name="description" content="Зажмите клавишу микрофона и говорите. Lira распознает речь на Mac и вставит фразу в выбранное поле."/>
-  <link rel="icon" type="image/svg+xml" href="/media/lira.svg"/>
   <title>Lira · Голосовой ввод для Mac</title>
+  <meta name="description" content="Говорите, удерживая клавишу микрофона. Lira распознаёт речь на Mac и вставляет готовую фразу в выбранное поле. Работает офлайн, исходный код открыт."/>
+  <link rel="canonical" href="https://lira-voice.vercel.app/"/>
+  <link rel="icon" type="image/svg+xml" href="/media/lira.svg"/>
+  <link rel="preload" as="image" href="/media/sky.webp" fetchpriority="high"/>
+  <meta name="theme-color" content="#e6f4ff"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:locale" content="ru_RU"/>
+  <meta property="og:url" content="https://lira-voice.vercel.app/"/>
+  <meta property="og:title" content="Lira · Голосовой ввод для Mac"/>
+  <meta property="og:description" content="Зажмите клавишу, скажите фразу и отпустите. Текст появится в выбранном поле. Распознавание работает прямо на Mac."/>
+  <meta property="og:image" content="https://lira-voice.vercel.app/media/mac-poster.webp"/>
+  <meta property="og:image:alt" content="Окно настроек диктовки Lira на MacBook"/>
+  <meta name="twitter:card" content="summary_large_image"/>
  </head>
- <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+ <body>
+  <div id="root"></div>
+  <noscript>
+   <h1>Lira · Голосовой ввод для Mac</h1>
+   <p>Зажмите клавишу микрофона и говорите. Отпустите, и Lira вставит фразу в выбранное поле.</p>
+   <p>Для Apple Silicon и macOS 15.4 или новее. Бета без Developer ID и нотариальной проверки Apple. macOS может заблокировать запуск.</p>
+   <p><a href="{{download}}">Скачать Lira</a> · <a href="https://github.com/shinigamiyo/lira">Исходный код и инструкция</a></p>
+  </noscript>
+  <script type="module" src="/src/main.jsx"></script>
+ </body>
 </html>

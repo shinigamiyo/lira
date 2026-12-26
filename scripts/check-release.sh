@@ -16,6 +16,9 @@ test "$(readlink "$mount/Applications")" = /Applications
 test -s "$mount/.DS_Store"
 test -s "$mount/Lira.app/Contents/Resources/Licenses/LICENSE"
 test -s "$mount/Lira.app/Contents/Resources/Models.json"
+test -s "$mount/Lira.app/Contents/Resources/Guide.html"
+cmp packaging/Guide.html "$mount/Lira.app/Contents/Resources/Guide.html"
+cmp packaging/Info.plist "$mount/Lira.app/Contents/Info.plist"
 diff -qr "$app/Contents" "$mount/Lira.app/Contents"
 codesign --verify --deep --strict --verbose=2 "$mount/Lira.app"
 lipo "$mount/Lira.app/Contents/MacOS/Lira" -verify_arch arm64
