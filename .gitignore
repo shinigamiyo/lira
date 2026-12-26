@@ -60,3 +60,9 @@
 **/node_modules/
 **/__pycache__/
 **/.vercel/
+
+# Independent website, built separately from the macOS offline guide.
+!/landing/
+/landing/dist/
+/landing/film/renders/
+/landing/**/*.log
