@@ -7,7 +7,7 @@ export const release = repo+"/releases/tag/v0.8.4-beta.1"
 export const download = repo+"/releases/download/v0.8.4-beta.1/Lira-0.8.4-beta.1-arm64.dmg"
 export const covers = [["sky","Небо"],["meadow","Пейзаж"],["folder","Папка"]]
 const variant = new URLSearchParams(location.search).get("v")
-export const cover = covers.find(([key])=>key===variant)?.[0] || "sky"
+export const cover = covers.find(([key])=>key===variant)?.[0] || "meadow"
 
 export function Links({onClick}){
  return pages.map(([url,label])=><a key={url} onClick={onClick} href={"#"+url}>{label}</a>)

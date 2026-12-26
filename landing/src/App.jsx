@@ -45,7 +45,7 @@ function Install(){
    <div className="foot-links">
     <div><small>Приложение</small><Links/></div>
     <div><small>Разработка</small><a href={repo}>GitHub</a><a href={release}>Что нового</a><a href={repo+"#build"}>Сборка из кода</a><a href={repo+"/blob/main/LICENSE"}>Лицензия MIT</a></div>
-    <div><small>Обложки</small>{covers.map(([key,title])=><a key={key} href={key==='sky'?'/':'/?v='+key} aria-current={key===cover?"page":undefined}>{title}</a>)}</div>
+    <div><small>Обложки</small>{covers.map(([key,title])=><a key={key} href={key==='meadow'?'/':'/?v='+key} aria-current={key===cover?"page":undefined}>{title}</a>)}</div>
     <div><small>Автор</small><a href="https://bolshakov-ai.vercel.app/">Владимир Большаков <ArrowUpRightIcon/></a><a href="#top">Наверх <ArrowUpIcon/></a></div>
    </div>
    <div className="foot-logo" aria-hidden="true">Lira</div>
