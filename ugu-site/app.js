@@ -45,7 +45,7 @@ hold.onclick=e=>{if(e.detail===0&&active===null){if(phase==='live')end(true);els
 const inView=()=>{const r=hold.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight};
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){end(false);showMenu(false);return}
- if(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||$('#big').open||e.code!=='Space')return;
+ if(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.code!=='Space')return;
  if(e.target!==hold&&!(e.target===document.body&&inView()))return;
  e.preventDefault();if(!e.repeat)begin(e.code)
 });

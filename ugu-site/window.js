@@ -78,10 +78,5 @@
  inside.onchange=e=>{if(e.target.id==='chord'){state.key=e.target.value;render();$('#chord').focus({preventScroll:true})}};
  system.addEventListener('change',sync);
  $('#toPill').onclick=()=>{state.page=1;render()};
- $('#real').onclick=()=>{
-  const img=$('#big img');img.src='media/panel-'+['home','pill','access','models'][state.page]+'-'+(dark()?'dark':'light')+'.webp';
-  img.alt='Угу · '+pages[state.page].textContent;$('#big').showModal()
- };
- $('#big').onclick=()=>$('#big').close();
  render();
 })();
