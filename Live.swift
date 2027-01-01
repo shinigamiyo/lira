@@ -390,7 +390,7 @@ final class Destination: AXBuffer, DraftField {
             (windowID != nil && frontmostWindowID(pid) == nil)
     }
     func problem() -> String? {
-        guard CGPreflightPostEventAccess() else { return "Проверьте доступ в настройках Lira" }
+        guard CGPreflightPostEventAccess() else { return "Проверьте доступ в настройках Угу" }
         guard let pid, !changed, sameWindow(),
               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
             return "Окно изменилось · текст в меню"

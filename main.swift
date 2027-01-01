@@ -106,12 +106,12 @@ final class Meter: ObservableObject {
             }
         }
         let face=art("Face")
-        face.size=NSSize(width:15,height:16)
+        face.size=NSSize(width:20,height:17)
         face.isTemplate=true
-        face.accessibilityDescription="Lira"
+        face.accessibilityDescription="Угу"
         status.button?.image=face
-        status.button?.setAccessibilityLabel("Lira")
-        status.button?.toolTip="Lira · Диктовка"
+        status.button?.setAccessibilityLabel("Угу")
+        status.button?.toolTip="Угу · Диктовка"
         let menu=NSMenu()
         menu.delegate=self
         status.menu=menu
@@ -138,7 +138,7 @@ final class Meter: ObservableObject {
         prefs.onShortcut={ [weak self] chord in self?.chooseChord(chord) }
         prefs.onAccess={ [weak self] index in self?.request(index) }
         prefs.onCopy={ [weak self] in self?.copyLast() }
-        prefs.onClear={ [weak self] in self?.last="";self?.prefs.lastMessage="Последняя фраза удалена из Lira" }
+        prefs.onClear={ [weak self] in self?.last="";self?.prefs.lastMessage="Последняя фраза удалена из Угу" }
         chooseChord(prefs.chord)
         syncKeys()
         Timer.scheduledTimer(withTimeInterval:3,repeats:true){ [weak self] _ in
@@ -157,12 +157,12 @@ final class Meter: ObservableObject {
             self.prefs.refresh()
             if !models.ready {self.prefs.page = .engine}
             // A readiness check with no names, utterances, audio or editor contents.
-            NSLog("Lira readiness model=%d mic=%d accessibility=%d typing=%d",
+            NSLog("Угу readiness model=%d mic=%d accessibility=%d typing=%d",
                   models.ready ? 1 : 0, self.prefs.mic == .authorized ? 1 : 0,
                   self.prefs.ax ? 1 : 0, self.prefs.sendKeys ? 1 : 0)
             if models.failed && models.ready {return}
             if self.recorder == nil && !self.busy {
-                self.show(models.ready ? (self.prefs.permitsInput ? "Готова к диктовке" : "Проверьте разрешения Lira") : "Выберите модель в настройках")
+                self.show(models.ready ? (self.prefs.permitsInput ? "Готова к диктовке" : "Проверьте разрешения Угу") : "Выберите модель в настройках")
             }
         }
         models.start()
@@ -229,7 +229,7 @@ final class Meter: ObservableObject {
             mode.toolTip = "Если выключено, текст появится в поле целиком после остановки."
             let paste = add(live ? "Резервная вставка через буфер" : "Вставка через буфер после остановки","doc.on.clipboard",#selector(togglePaste))
             paste.state = UserDefaults.standard.bool(forKey:"disablePasteFallback") ? .off : .on
-            paste.toolTip = "Lira восстанавливает прежний буфер. История буфера может сохранить фразу."
+            paste.toolTip = "Угу восстанавливает прежний буфер. История буфера может сохранить фразу."
             let themes = NSMenu(title:"Тема капсулы")
             for (index,title) in ["Авто","Светлая","Графит"].enumerated() {
                 let item = themes.addItem(withTitle:title,action:#selector(setPillTheme(_:)),keyEquivalent:"")
@@ -240,7 +240,7 @@ final class Meter: ObservableObject {
             add("Тема капсулы","circle.lefthalf.filled",nil).submenu = themes
             add("Настройки…","gearshape",#selector(showPreferences),",")
         }
-        add("Завершить Lira","power",#selector(quit),"q")
+        add("Завершить Угу","power",#selector(quit),"q")
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
         showPreferences()
@@ -268,7 +268,7 @@ final class Meter: ObservableObject {
             let window=SettingsWindow(contentRect:NSRect(origin:.zero,size:PreferencesView.size),
                 styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView], backing:.buffered,defer:false)
             window.appearance=prefs.windowTheme.appearance
-            window.title="Настройки Lira"
+            window.title="Настройки Угу"
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent=true
             window.titlebarSeparatorStyle = .none
@@ -378,7 +378,7 @@ final class Meter: ObservableObject {
         let writer = DraftSession(field:dest,initial:dest.initial,afterStop:!prefs.liveTyping) { [weak self,weak stream] result in
             guard let self,let stream,self.speech === stream else { return }
             if let reason = result.failure, self.delivery.failure != reason {
-                NSLog("Lira input: %@", reason)
+                NSLog("Угу input: %@", reason)
             }
             self.delivery = result
             self.updateNotice()
@@ -464,7 +464,7 @@ final class Meter: ObservableObject {
         recorder = nil
         meter.notice = ""
         let image = art("Face")
-        image.size = NSSize(width:15,height:16)
+        image.size = NSSize(width:20,height:17)
         image.isTemplate = true
         status.button?.image = image
         guard insert else {
@@ -489,7 +489,7 @@ final class Meter: ObservableObject {
                 if interrupted || self.decodeGap {
                     self.show(transcript.isEmpty ? "Запись прервалась · нет текста" : "Был пропуск · проверьте текст в меню")
                 } else if transcript.isEmpty { self.show("Не слышно речи") }
-                else if mode == .save { self.show("Сохранено · скопируйте в меню Lira") }
+                else if mode == .save { self.show("Сохранено · скопируйте в меню Угу") }
                 else if self.remainder != nil { self.show("Остаток можно скопировать в меню") }
                 else if let reason = result.failure { self.show(reason) }
                 else if result.unverified { self.show("Проверьте поле · текст в меню") }
@@ -498,13 +498,17 @@ final class Meter: ObservableObject {
         }
     }
 }
+import CoreText
+if let url = Bundle.main.url(forResource:"Onest", withExtension:"ttf") {
+    CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+}
 let application=NSApplication.shared
 if CommandLine.arguments.contains("--preview"){
     try MainActor.assumeIsolated {
         let prefs=Preferences(preview:true)
         prefs.modelLoaded=true; prefs.ax=true; prefs.sendKeys=true; prefs.mic = .authorized
         prefs.keyAvailable=true; prefs.mappedKeyboards=1
-        prefs.timerVisible=true; prefs.positionTop=false; prefs.style=0
+        prefs.timerVisible=true; prefs.positionTop=false; prefs.style=0; prefs.look=2
         prefs.chord = .d; prefs.enabled=true
         @MainActor func export<V:View>(_ view:V,_ name:String) throws {
             let renderer=ImageRenderer(content:view)
@@ -543,6 +547,7 @@ if CommandLine.arguments.contains("--preview"){
                 try render(PreferencesView(prefs:prefs),name,dark:dark)
             }
         }
+        if CommandLine.arguments.contains("--panels-only") { return }
         if CommandLine.arguments.contains("--settings") {
             precondition(prefs.usesMicKey && prefs.state == "Готово")
             prefs.enabled=false
@@ -572,7 +577,7 @@ if CommandLine.arguments.contains("--preview"){
             try render(PreferencesView(prefs:prefs),"Position")
             return
         }
-        try export(VoicePill(meter:Meter.sample(),prefs:prefs).frame(width:530,height:102),"Lira")
+        try export(VoicePill(meter:Meter.sample(),prefs:prefs).frame(width:530,height:102),"Угу")
         let speech = Meter.sample()
         speech.seconds = 74
         speech.notice = VoicePill.lines("Удерживайте клавишу микрофона и отпустите её после диктовки.")

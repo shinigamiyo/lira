@@ -54,3 +54,11 @@
 /landing/dist/
 /landing/film/renders/
 /landing/**/*.log
+
+!/AppArt/Ugu.*
+!/AppArt/Onest.ttf
+!/AppArt/Word.*
+!/AppArt/Brand.svg
+!/TinyASR.m
+
+!/ugu-site/

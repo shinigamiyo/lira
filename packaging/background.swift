@@ -22,10 +22,10 @@ for scale in 1...2 {
     let context=NSGraphicsContext(bitmapImageRep:bitmap)!
     NSGraphicsContext.current=context
     sky.draw(in:frame, angle:-90)
-    line("Установка Lira", top:25, size:27, weight:.bold, color:NSColor(srgbRed:0.03,green:0.08,blue:0.14,alpha:1))
-    line("Перетащите Lira в папку «Программы»", top:63, size:16, weight:.medium,
+    line("Установка Угу", top:25, size:27, weight:.bold, color:NSColor(srgbRed:0.03,green:0.08,blue:0.14,alpha:1))
+    line("Перетащите Угу в папку «Программы»", top:63, size:16, weight:.medium,
         color:NSColor(srgbRed:0.15,green:0.26,blue:0.37,alpha:1))
-    let blue=NSColor(srgbRed:0.06,green:0.44,blue:0.83,alpha:1)
+    let blue=NSColor(srgbRed:0.12,green:0.36,blue:0.88,alpha:1)
     let arrow = NSBezierPath()
     arrow.lineCapStyle = .round
     arrow.lineJoinStyle = .round

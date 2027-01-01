@@ -3,9 +3,19 @@
 #include <stdlib.h>
 #include <string.h>
 static const SherpaOnnxOfflineRecognizer *r;
+extern int prepareTiny(const char *,const char *);
+extern char *decodeTiny(const float *,int,int);
+extern void releaseTiny(void);
+static int tiny;
 // The caller serializes model changes and decoding on inferenceQueue.
 int prepare(const char *encoder, const char *decoder, const char *joiner,
             const char *tokens, int kind) {
+ if(kind==3){
+   if(!prepareTiny(encoder,decoder))return 0;
+   if(r) SherpaOnnxDestroyOfflineRecognizer(r);
+   r=NULL; tiny=1;
+   return 1;
+ }
  if(!encoder || !decoder || !tokens || (!kind && !joiner)) return 0;
  SherpaOnnxOfflineRecognizerConfig cfg={0};
  cfg.feat_config.sample_rate=16000;
@@ -29,11 +39,13 @@ int prepare(const char *encoder, const char *decoder, const char *joiner,
  const SherpaOnnxOfflineRecognizer *next=SherpaOnnxCreateOfflineRecognizer(&cfg);
  if(!next) return 0;
  const SherpaOnnxOfflineRecognizer *old=r;
- r=next;
+ if(tiny) releaseTiny();
+ tiny=0; r=next;
  if(old) SherpaOnnxDestroyOfflineRecognizer(old);
  return 1;
 }
 char *decodeAudio(const float *samples,int n,int rate){
+ if(tiny)return decodeTiny(samples,n,rate);
  if(!r || !samples || n<=0) return NULL;
  const SherpaOnnxOfflineStream *s=SherpaOnnxCreateOfflineStream(r);
  if(!s)return NULL;

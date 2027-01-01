@@ -15,3 +15,8 @@
 ## Модели
 
 Файлы моделей не входят в репозиторий и DMG. Каждая модель имеет отдельные условия. Адреса репозиториев и ревизии для загрузки приведены в Models.json. Каталог использует конвертации sherpa-onnx с Hugging Face для [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) и [Whisper](https://github.com/openai/whisper). Lira может использовать совместимые файлы из стороннего каталога в режиме чтения.
+
+## Угу
+
+TinyASR © Telegram / tinyasr contributors, Apache-2.0. https://github.com/dkaraush/tinyasr (82df8aaa266baacd80f54f80459028dd24e55b31). The runtime is statically linked. Model and detector are downloaded separately from https://huggingface.co/TelegramMessenger/TinyASR. See ThirdParty/TinyASR-LICENSE.txt.
+Onest is distributed under the SIL Open Font License, see ThirdParty/Onest-LICENSE.txt.

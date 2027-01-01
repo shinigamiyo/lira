@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Угу · Голосовой ввод для Mac</title>
+<meta name="description" content="Диктуй сообщения, письма и заметки на Mac. Угу превращает речь в текст прямо на компьютере. После загрузки модели интернет не нужен.">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17.08.45c.16 1.49-.55 3.04-1.42 4.02-.93 1.05-2.37 1.9-3.85 1.77-.22-1.42.56-3.02 1.4-3.94C14.15 1.23 15.77.51 17.08.45ZM21.56 8.44c-3.95 2.19-3.61 7.34.55 9.02-.53 1.39-1 2.21-1.88 3.42-1.17 1.59-2.19 2.71-3.74 2.73-1.46.01-1.94-.94-4.01-.94-2.04 0-2.65.92-4.02.96-1.53.03-2.69-1.25-3.85-2.91C1.37 16.08.95 10.63 3.84 7.88a5.72 5.72 0 0 1 4.27-1.76c1.63 0 2.99 1.04 4.13 1.04 1.12 0 2.81-1.24 4.74-1.13a5.68 5.68 0 0 1 4.58 2.41Z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/></symbol>
+<symbol id="ext" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></symbol>
+<symbol id="windows" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 12h20m-7 0v8M9 4v8"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></symbol>
+</defs></svg>
+<div class="sky">
+<div class="ribs"></div>
+<header class="wrap">
+<a class="logo" href="#top" aria-label="Угу, в начало"><img width="46" height="39" src="logo.svg" alt=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 112" role="img" aria-label="угу" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><path d="M12 24 L36 70 M60 24 L32 82 Q24 100 11 98 M87 76 V26 H121 M144 24 L168 70 M192 24 L164 82 Q156 100 143 98"/></svg></a>
+<nav id="nav" aria-label="Навигация"><a href="#how">Как работает</a><a href="#local">Приложение</a><a href="#faq">Вопросы</a></nav>
+<div class="actions">
+<a class="btn" href="#install"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg> Скачать<span> для Mac</span></a>
+<button id="menu" aria-label="Меню" aria-controls="nav" aria-expanded="false"><i></i><i></i></button></div>
+</header>
+<main class="hero wrap">
+<div class="intro">
+<p class="tag"><i></i>Голосовой ввод для Mac</p>
+<h1>Жми. <br>Говори.<br><em>Угу.</em></h1>
+<p class="lead">Зажми клавишу и говори. Когда отпустишь, фраза появится там, где стоит курсор. Голос обрабатывается на Mac.</p>
+<div class="row"><a class="btn blue" href="#install"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg> Скачать для Mac</a><a class="jump" href="#how">Как это работает <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a></div>
+</div>
+<div class="demo" id="demo">
+<div class="stage" id="key">
+<div class="orbit"></div>
+<button id="hold" aria-label="Попробовать диктовку" aria-pressed="false" aria-describedby="hint"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" aria-hidden="true"><defs><clipPath id="clip"><rect x="36" y="9" width="80" height="82" rx="29"/></clipPath><filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8"/></filter><linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="var(--light)"/></linearGradient></defs>
+<g id="bars" fill="var(--soft)"><rect x="19" y="27" width="10" height="46" rx="5"/><rect x="3" y="39" width="9" height="22" rx="4.5"/></g>
+<g id="face"><rect x="36" y="9" width="80" height="82" rx="29" fill="url(#glass)"/><g clip-path="url(#clip)"><g filter="url(#blur)"><rect x="47" y="23" width="58" height="58" rx="24" fill="var(--soft)"/><ellipse id="glow" cx="77" cy="61" rx="23" ry="19" fill="var(--blue)"/></g></g><rect x="37" y="10" width="78" height="80" rx="28" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2"/>
+<g id="gaze"><g id="eyes" fill="#0B0D16"><ellipse cx="66" cy="44" rx="5.5" ry="8"/><circle cx="64.4" cy="40.5" r="1.9" fill="#fff"/><ellipse cx="91" cy="44" rx="5.5" ry="8"/><circle cx="89.4" cy="40.5" r="1.9" fill="#fff"/></g><path id="happy" d="M60 46 Q66 33 72 46 M85 46 Q91 33 97 46" fill="none" stroke="#0B0D16" stroke-width="4.3" stroke-linecap="round"/></g></g></svg></button>
+<div class="annotation" aria-hidden="true"><span>Нажми меня</span><svg viewBox="0 0 82 56"><path d="M76 4Q68 48 7 44m12-13L6 44l16 8"/></svg></div>
+</div>
+<div class="compose">
+<div class="pill" aria-hidden="true"><i></i><span id="seconds">00:00</span><div class="wave"></div></div>
+<div id="message" aria-live="polite">Здесь появится текст</div><div class="sent" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#check"/></svg></div>
+</div>
+<p id="hint">Нажми на Угу<span> или удерживай <kbd>Пробел</kbd></span></p>
+</div>
+</main></div>
+<section id="how" class="wrap duo space">
+<div><p class="label">Диктовка</p><h2>Голосом прямо<br>в поле ввода<span class="accent">.</span></h2>
+<p class="body">Открой чат, заметку или письмо. Поставь курсор в поле ввода и запусти диктовку. Перед отправкой можно всё перечитать и поправить.</p>
+<div class="modes" role="group" aria-label="Способ диктовки"><button aria-pressed="true">Удерживать</button><button aria-pressed="false">Два нажатия</button></div>
+<p id="method" aria-live="polite">Держи клавишу, пока говоришь. Отпусти, чтобы вставить всю фразу разом.</p></div>
+<div class="board">
+<div class="capsule"><span class="rec"></span><span id="sample">Встретимся у входа в семь?</span><span class="time">0:03</span></div>
+<div class="keys" aria-hidden="true">
+<b>☀<small>F2</small></b><b><svg class="icon" aria-hidden="true"><use href="#windows"/></svg><small>F3</small></b><b><svg class="icon" aria-hidden="true"><use href="#search"/></svg><small>F4</small></b><b id="f5"><svg class="icon" aria-hidden="true"><use href="#mic"/></svg><small>F5</small></b><b><svg class="icon" aria-hidden="true"><use href="#moon"/></svg><small>F6</small></b><b>◂◂<small>F7</small></b><b>▸Ⅱ<small>F8</small></b>
+</div>
+<p>Клавиша с микрофоном на F5<br>или <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>D</kbd></p>
+</div>
+</section>
+<section id="capsules" class="wrap lab">
+<p class="label">Капсулы</p><h2>Как звучит твой голос<span class="accent">?</span></h2>
+<p class="body">Выбери, как Угу будет показывать громкость во время диктовки.</p>
+<div class="looks" role="group" aria-label="Вид капсулы">
+<button aria-pressed="false">Линза</button><button aria-pressed="true">Угу</button><button aria-pressed="false">Орбита</button><button aria-pressed="false">Капли</button>
+</div>
+<div class="scene" data-look="2">
+<div class="slab"><div class="pearl">
+<button class="drop" aria-label="Сбросить демо" title="Сбросить"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+<div class="signal" aria-hidden="true"><canvas width="288" height="80"></canvas><img src="logo.svg" alt="" width="44"></div>
+<span id="elapsed">0:00</span>
+<button class="keep" aria-label="Завершить демо" title="Завершить"><svg class="icon"><use href="#check"/></svg></button>
+</div></div>
+<div class="console"><button id="pause">Пауза</button><button id="shade" aria-pressed="false">Графит</button></div>
+</div>
+</section>
+<section class="tour" id="local">
+<div class="wrap">
+<p class="label">Приложение</p>
+<h2>Настрой Угу под себя<span class="accent">.</span></h2>
+<p class="body">Выбери сочетание клавиш, настрой панель записи и реши, когда текст появится в поле.</p>
+<div class="mac" id="mac">
+<div class="macHead">
+<div class="macLogo"><img src="logo.svg" alt=""><img src="word.svg" alt="Угу"></div>
+<div class="macPages" role="group" aria-label="Разделы приложения">
+<button data-go="0"><svg class="icon"><use href="#mic"/></svg>Диктовка</button>
+<button data-go="1"><svg class="icon" viewBox="0 0 24 24"><path d="M3 9v6m4-10v14m5-17v20m5-16v12m4-9v6"/></svg>Капсула</button>
+<button data-go="2"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2l9 4v6q0 6-9 10Q3 18 3 12V6Z M8 12l3 3 5-6"/></svg>Разрешения</button>
+<button data-go="3"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>Модели</button>
+</div>
+<div class="macThemes" role="group" aria-label="Оформление">
+<button aria-label="Как в системе"><svg class="icon"><use href="#windows"/></svg></button>
+<button aria-label="Светлая тема"><svg class="icon"><use href="#sun"/></svg></button>
+<button aria-label="Тёмная тема"><svg class="icon"><use href="#moon"/></svg></button>
+</div>
+</div>
+<div id="inside"></div>
+</div>
+<div class="macFoot"><span>Интерактивный пример. Настройки Mac не меняются.</span><button id="real">Снимок окна <svg class="icon"><use href="#expand"/></svg></button></div>
+</div></section>
+<dialog id="big" aria-label="Увеличенный снимок настроек"><button aria-label="Закрыть">×</button><img alt=""></dialog>
+<section class="wrap duo space models" id="models">
+<div><p class="label">Распознавание на Mac</p><h2>Можно и без<br>интернета<span class="accent">.</span></h2>
+<p class="body">Скачай одну модель в настройках. Дальше Mac сам превращает голос в текст. Аудиозапись не сохраняется.</p>
+<p class="body">Для русского попробуй <a href="https://huggingface.co/TelegramMessenger/TinyASR">TinyASR от Telegram</a>. Вместе с детектором речи она занимает всего 35 МБ при загрузке. Если переключаешься между языками, попробуй Parakeet.</p></div>
+<div class="catalog"><div class="questions"><h3>С чего начать?</h3><select aria-label="Подобрать модель"><option value="3">Говорю на разных языках</option><option value="2">Пишу письма по-русски</option><option value="6">Мало места на Mac</option><option value="1">Отвечаю в чате</option><option value="5">Диктую длинные тексты</option><option value="4">Хочу сравнить со Small</option></select></div>
+<ul>
+<li><span>Whisper Tiny</span><b>104 МБ</b></li>
+<li><span>Whisper Base</span><b>161 МБ</b></li>
+<li><span>Whisper Small</span><b>375 МБ</b></li>
+<li class="choice"><span>Parakeet v3</span><b>670 МБ</b></li>
+<li><span>Whisper Medium</span><b>946 МБ</b></li>
+<li><span>Whisper Turbo</span><b>1,31 ГБ</b></li>
+<li><span>TinyASR · Telegram</span><b>35 МБ</b></li>
+</ul><p id="advice" aria-live="polite">Попробуй Parakeet v3. В списке указан размер загрузки.</p></div>
+</section>
+<section id="faq" class="wrap duo space">
+<div><p class="label">Помощь</p><h2>Остались<br>вопросы<span class="accent">?</span></h2><a class="jump" href="https://github.com/shinigamiyo/lira/issues">Задать вопрос на GitHub <svg class="icon" aria-hidden="true"><use href="#ext"/></svg></a></div>
+<div class="answers">
+<details><summary>Что происходит с голосом и текстом?</summary><p>Звук обрабатывается в оперативной памяти Mac. Последнюю фразу можно скопировать из меню до следующей диктовки или выхода. Удалить её можно в разделе «Диктовка».</p><p>При вставке через ⌘V текст временно попадает в буфер обмена. Менеджер буфера может сохранить копию. Приложение, в котором ты диктуешь, тоже может синхронизировать текст.</p></details>
+<details><summary>Почему на F5 ничего не происходит?</summary><p>Нужна клавиатура Apple со значком микрофона на F5. Включи эту клавишу в разделе «Диктовка» и проверь доступ к управлению Mac в «Разрешениях». На обычной клавиатуре используй Control + Option + D.</p></details>
+<details><summary>Как диктовать без удержания клавиши?</summary><p>Нажми один раз, чтобы начать, и ещё раз, чтобы закончить. Можно также выбрать «Начать диктовку» и «Завершить диктовку» в строке меню Mac.</p></details>
+<details><summary>Как отменить запись?</summary><p>Нажми крестик на панели записи. Если включена «Живая печать», уже вставленные слова останутся в поле.</p></details>
+<details><summary>Что делать, если текст не вставился?</summary><p>В меню Угу выбери «Скопировать последний текст» и вставь его вручную. В системных настройках открой «Конфиденциальность и безопасность», затем «Универсальный доступ» и проверь разрешение для Угу.</p></details>
+<details><summary>Как настроить панель записи?</summary><p>Открой <a href="#local" id="toPill">«Капсулу»</a> в настройках Угу. Там можно выбрать один из четырёх вариантов, сменить анимацию, переместить панель и скрыть таймер.</p></details>
+<details><summary>Почему macOS блокирует запуск?</summary><p>У бета-версии пока нет подписи Developer ID и нотариальной проверки Apple. Оставь защиту включённой. Можно дождаться проверенного выпуска.</p></details>
+</div>
+</section>
+<section id="install" class="install"><div class="ribs"></div><div class="wrap">
+<div class="mini"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" aria-hidden="true"><defs><clipPath id="mini-clip"><rect x="36" y="9" width="80" height="82" rx="29"/></clipPath><filter id="mini-blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8"/></filter><linearGradient id="mini-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="var(--light)"/></linearGradient></defs>
+<g fill="var(--soft)"><rect x="19" y="27" width="10" height="46" rx="5"/><rect x="3" y="39" width="9" height="22" rx="4.5"/></g>
+<g><rect x="36" y="9" width="80" height="82" rx="29" fill="url(#mini-glass)"/><g clip-path="url(#mini-clip)"><g filter="url(#mini-blur)"><rect x="47" y="23" width="58" height="58" rx="24" fill="var(--soft)"/><ellipse cx="77" cy="61" rx="23" ry="19" fill="var(--blue)"/></g></g><rect x="37" y="10" width="78" height="80" rx="28" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2"/>
+<g fill="#0B0D16"><ellipse cx="66" cy="44" rx="5.5" ry="8"/><circle cx="64.4" cy="40.5" r="1.9" fill="#fff"/><ellipse cx="91" cy="44" rx="5.5" ry="8"/><circle cx="89.4" cy="40.5" r="1.9" fill="#fff"/></g></g></svg></div>
+<h2>Попробуй <em>Угу.</em></h2>
+<p class="body">Версия 0.9.1-beta.2 для Mac с чипом M1 или новее и macOS 15.4+.</p>
+<div class="row"><a class="btn blue" download href="Ugu-0.9.1-beta.2-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg> Скачать для Mac</a><a class="jump" href="Ugu-0.9.1-beta.2-arm64.dmg.sha256">Проверить SHA-256 <svg class="icon" aria-hidden="true"><use href="#ext"/></svg></a></div>
+<p class="warning">macOS может заблокировать запуск. У беты пока нет подписи Developer ID и нотариальной проверки Apple. Оставь защиту включённой.</p>
+<a class="verify" href="verify.txt">Как проверить файл <svg class="icon" aria-hidden="true"><use href="#ext"/></svg></a>
+
+</div></section>
+<footer class="wrap"><a class="logo" href="#top" aria-label="Угу, в начало"><img width="46" height="39" src="logo.svg" alt=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 112" role="img" aria-label="угу" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><path d="M12 24 L36 70 M60 24 L32 82 Q24 100 11 98 M87 76 V26 H121 M144 24 L168 70 M192 24 L164 82 Q156 100 143 98"/></svg></a><span>Разработчик <a href="https://bolshakov-ai.vercel.app/">Владимир Большаков</a></span></footer>
+<a id="up" href="#top" hidden aria-label="Наверх"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></a>
+<script src="app.js"></script>
+<script src="capsules.js"></script>
+<script src="window.js"></script>
+</body></html>

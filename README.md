@@ -1,3 +1,32 @@
+# Угу · Жми. Говори. Угу.
+
+Бета 0.9.1-beta.2 для Mac с Apple Silicon и macOS 15.4 или новее. В этой ветке Lira получила новое имя и оформление. Перед запуском закрой Lira. Приложения используют один идентификатор и могут обращаться к одним настройкам.
+
+В разделе «Модели» можно выбрать [TinyASR от Telegram](https://huggingface.co/TelegramMessenger/TinyASR). Русский язык задан явно. Модель и детектор речи загружаются отдельно от приложения, вместе около 35 МБ. После загрузки распознавание работает локально.
+
+## Сборка
+
+Понадобятся инструменты командной строки Xcode, Git, Python 3 и Rust с поддержкой редакции 2024. Проверено с rustc 1.101.0. Для первой сборки нужен интернет.
+
+```sh
+git clone --branch preview/ugu --depth 1 https://github.com/shinigamiyo/lira.git
+cd lira
+bash build.sh
+bash scripts/dmg.sh
+bash scripts/check-release.sh
+```
+
+Приложение появится в `.build.noindex/Угу.app`, образ диска в `.build.noindex/release/`. У локальной сборки без Developer ID нет нотариальной проверки Apple. macOS может заблокировать запуск. Оставь защиту включённой.
+
+## Сайт и снимки
+
+Статический сайт находится в [ugu-site](ugu-site/). Для публикации скопируй туда готовый DMG и файл с суммой SHA-256, обнови сумму в `verify.txt`. Бинарные сборки в Git не входят. Интерактивный пример в браузере имитирует настройки и диктовку без доступа к микрофону.
+
+Для снимков окна с демонстрационными данными выполни `.build.noindex/Угу.app/Contents/MacOS/Ugu --preview --panels-only`.
+
+<details>
+<summary>Архив с описанием предыдущей версии Lira 0.9.0-beta.1</summary>
+
 <p align="center">
   <a href="https://lira-voice.vercel.app/#demo"><img width="100%" src="landing/public/media/keyboard-poster.webp" alt="Посмотреть, как работает диктовка Lira на Mac"></a>
 </p>
@@ -191,3 +220,5 @@ bash scripts/check-release.sh
 ---
 
 Для созвонов с несколькими участниками есть [Shini](https://shini-mac.vercel.app/#demo). Она связывает итоги встречи с репликами и временем на записи.
+
+</details>

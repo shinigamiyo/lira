@@ -2,8 +2,8 @@
 # Render the real views in isolation. No microphone, login items, or global shortcuts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="$PWD/.build.noindex/Lira.app/Contents"
-test -x "$app/MacOS/Lira"
+app="$PWD/.build.noindex/Угу.app/Contents"
+test -x "$app/MacOS/Ugu"
 test -s "$app/Resources/Guide.html"
 for old in Night.png Meadow.png Lira.html; do
     test ! -e "$app/Resources/$old"
@@ -11,7 +11,7 @@ done
 testdir=$(mktemp -d "${TMPDIR:-/tmp}/lira-settings.XXXXXXXX")
 cd "$testdir"
 mkdir Previews
-"$app/MacOS/Lira" --preview --settings
+"$app/MacOS/Ugu" --preview --settings
 python3 - <<'PY'
 import pathlib, struct, unicodedata
 panels = ['Диктовка', 'Капсула', 'Разрешения', 'Модели']

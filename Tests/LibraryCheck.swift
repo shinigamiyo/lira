@@ -96,11 +96,13 @@ import AppKit
     }
     static func main() async throws {
         guard CommandLine.arguments.count > 1 else {
-            print("Usage: bash Tests/check.sh path/to/mono.wav [--isolated | --download | --all] [--stream [--long] [--external]]")
+            print("Usage: bash Tests/check.sh path/to/mono.wav [--isolated [--tinyasr] | --download | --all] [--stream [--long] [--external]]")
             exit(2)
         }
         let catalog=SpeechModel.read(from:URL(fileURLWithPath:"Models.json"))
-        precondition(Set(catalog.map(\.id)).count == 6)
+        precondition(Set(catalog.map(\.id)).count == 7)
+        let whisperTiny = catalog.first { $0.id == "whisper-tiny-int8" }!
+        let turbo = catalog.first { $0.id == "whisper-turbo-int8" }!
         let id="LiraTest"+UUID().uuidString
         let defaults=UserDefaults(suiteName:id)!
         let fm=FileManager.default
@@ -113,7 +115,7 @@ import AppKit
         precondition(!empty.ready && empty.pending == nil)
         if CommandLine.arguments.contains("--isolated") {
             // A new installation, with no shared models or microphone.
-            let tiny=catalog[2]
+            let tiny = CommandLine.arguments.contains("--tinyasr") ? catalog.first { $0.id == "tinyasr-en-ru-uk" }! : whisperTiny
             empty.choose(tiny)
             try await until{empty.pending == nil}
             guard empty.ready && empty.current?.id == tiny.id else {
@@ -137,7 +139,7 @@ import AppKit
         try await playIfRequested(library.current)
         // A long run exercises one model only. Never implicitly start a second soak test.
         if CommandLine.arguments.contains("--long") { return }
-        let tiny=catalog[2]
+        let tiny=whisperTiny
         let testFile=temp.appendingPathComponent("bad.txt")
         try Data([0,2,4,8]).write(to:testFile)
         let bad=SpeechModel.Part(name:"bad.txt",bytes:4,digest:String(repeating:"0",count:64))
@@ -153,9 +155,9 @@ import AppKit
         try await until{failure.pending == nil}
         precondition(failure.failed && failure.ready && failure.current?.id == catalog.first?.id)
         print("Нет файлов, проверка SHA-256, сохранение рабочей модели при ошибке OK")
-        library.choose(catalog[1])
+        library.choose(turbo)
         try await until{library.pending == nil}
-        precondition(library.current?.id == catalog[1].id)
+        precondition(library.current?.id == turbo.id)
         try sample(library.current)
         try await playIfRequested(library.current)
         if CommandLine.arguments.contains("--download") {
@@ -163,7 +165,7 @@ import AppKit
             try await until{(library.percent ?? 0)>0 || library.pending == nil}
             library.cancel()
             try await until{library.pending == nil}
-            precondition(!library.failed && library.current?.id == catalog[1].id && store.candidates(tiny).isEmpty)
+            precondition(!library.failed && library.current?.id == turbo.id && store.candidates(tiny).isEmpty)
             precondition(tryNoPartial(fm,temp))
             print("Отмена в процессе загрузки, очистка и сохранение активной модели OK")
             library.canSwap={false}
@@ -172,7 +174,7 @@ import AppKit
             guard library.pending?.id == tiny.id else {
                 print("Ошибка загрузки",library.message);exit(5)
             }
-            precondition(library.ready && library.current?.id == catalog[1].id)
+            precondition(library.ready && library.current?.id == turbo.id)
             library.canSwap={true}
             library.resume()
             try await until{library.pending == nil}
@@ -186,7 +188,7 @@ import AppKit
             print("Скачивание, отложенная активация и восстановление выбора OK")
         }
         if CommandLine.arguments.contains("--all") {
-            for model in catalog.dropFirst(3) {
+            for model in catalog where ![catalog[0].id, turbo.id, tiny.id].contains(model.id) {
                 library.choose(model)
                 try await until{library.pending == nil}
                 guard library.current?.id == model.id else {

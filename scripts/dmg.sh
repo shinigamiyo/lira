@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/toolchain.sh
 base="$PWD/.build.noindex"
-app="$base/Lira.app"
+app="$base/Угу.app"
 dir="$base/release"
 mkdir -p "$dir"
 if [[ ! -x "$dir/packager/bin/dmgbuild" ]]; then
@@ -14,14 +14,14 @@ file=$(python3 - <<'PY'
 import json, plistlib, re
 with open('packaging/release.json') as f:
     data=json.load(f)
-with open('.build.noindex/Lira.app/Contents/Info.plist','rb') as f:
+with open('.build.noindex/Угу.app/Contents/Info.plist','rb') as f:
     info=plistlib.load(f)
 if info['CFBundleIdentifier']!='io.github.shinigamiyo.Lira':
     raise SystemExit('Build the public app first')
 tag=data['tag']
 if not re.fullmatch('v'+re.escape(info['CFBundleShortVersionString'])+r'(?:-beta\.[0-9]+)?',tag):
     raise SystemExit('Inconsistent release version')
-if data['asset']!=f"Lira-{tag[1:]}-arm64.dmg":
+if data['asset']!=f"Ugu-{tag[1:]}-arm64.dmg":
     raise SystemExit('Inconsistent release filename')
 print(data['asset'])
 PY
@@ -33,7 +33,7 @@ xcrun --sdk macosx swiftc -vfsoverlay "$LIRA_SWIFT_OVERLAY" -swift-version 5 -ta
   packaging/background.swift -o "$stage/render"
 "$stage/render" "$stage"
 "$dir/packager/bin/dmgbuild" -s packaging/settings.py -D app="$app" \
-  -D background="$stage/install.png" Lira "$stage/$file"
+  -D background="$stage/install.png" Угу "$stage/$file"
 if [[ "${LIRA_SIGN_IDENTITY:-}" == "Developer ID Application:"* ]]; then
   codesign --timestamp --sign "$LIRA_SIGN_IDENTITY" "$stage/$file"
 fi

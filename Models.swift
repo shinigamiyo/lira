@@ -29,11 +29,12 @@ struct SpeechModel: Decodable, Identifiable {
     }
     let id, repo, rev: String
     let files: [Part]
-    var kind: Int32 {id.hasPrefix("parakeet-") ? 0 : (id == "whisper-turbo-int8" ? 2 : 1)}
-    var name: String {kind == 0 ? "Parakeet v3" : "Whisper " + id.split(separator:"-")[1].capitalized}
+    var kind: Int32 {id == "tinyasr-en-ru-uk" ? 3 : id.hasPrefix("parakeet-") ? 0 : (id == "whisper-turbo-int8" ? 2 : 1)}
+    var name: String {kind == 3 ? "TinyASR" : kind == 0 ? "Parakeet v3" : "Whisper " + id.split(separator:"-")[1].capitalized}
     var detail: String {
         switch id {
-        case "whisper-tiny-int8": return "Минимум памяти"
+        case "tinyasr-en-ru-uk": return "Telegram · Диктовка на русском"
+        case "whisper-tiny-int8": return "Короткие фразы на русском"
         case "whisper-base-int8": return "Для коротких заметок"
         case "whisper-small-int8": return "Повседневная диктовка"
         case "whisper-medium-int8": return "Для более мощных Mac"
@@ -53,6 +54,7 @@ struct SpeechModel: Decodable, Identifiable {
     }
     func activate(at folder:URL) -> Bool {
         let paths = files.map { folder.appendingPathComponent($0.name).path }
+        if kind == 3 {return paths.count == 2 && prepare(paths[0],paths[1],nil,nil,kind) == 1}
         guard paths.count == (kind == 0 ? 4 : 3) else {return false}
         return prepare(paths[0], paths[1], kind == 0 ? paths[2] : nil, paths.last!, kind) == 1
     }
@@ -130,7 +132,8 @@ struct ModelStore {
             let meter=PartProgress(part.bytes) { written in
                 progress(Double(prior+written)/Double(model.bytes))
             }
-            guard let url=URL(string:"https://huggingface.co/\(model.repo)/resolve/\(model.rev)/\(part.name)") else {throw ModelFailure.server}
+            let remote = model.kind == 3 ? "models/" + part.name : part.name
+            guard let url=URL(string:"https://huggingface.co/\(model.repo)/resolve/\(model.rev)/\(remote)") else {throw ModelFailure.server}
             let (tmp,response)=try await session.download(from:url,delegate:meter)
             defer {try? fm.removeItem(at:tmp)}
             guard let http=response as? HTTPURLResponse, http.statusCode == 200,
