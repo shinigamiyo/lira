@@ -1,7 +1,34 @@
 'use strict';
 (()=>{
+ // Keep the key and both waves on a single canvas, including in cloned settings.
+ // Coordinates match the 120 × 100 brand artwork.
+ function makeKey(){
+  const key=document.createElement('canvas');
+  key.width=240;key.height=200;
+  const g=key.getContext('2d');
+  g.scale(2,2);
+  function rect(x,y,w,h,r,fill){
+   g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill()
+  }
+  rect(19,27,10,46,5,'#6fa8ff');
+  rect(3,39,9,22,4.5,'#6fa8ff');
+  const glass=g.createLinearGradient(0,9,0,91);
+  glass.addColorStop(0,'#fff');glass.addColorStop(1,'#dcebff');
+  rect(36,9,80,82,29,glass);
+  g.save();g.clip();
+  const glow=g.createRadialGradient(77,61,6,76,51,44);
+  for(const [offset,color] of [[0,'#2861e0'],[.37,'#497fe9'],[.68,'#84b4ffed'],[1,'#bcd8ff00']])glow.addColorStop(offset,color);
+  g.fillStyle=glow;g.fillRect(36,9,80,82);
+  g.restore();g.strokeStyle='#fffffff2';g.lineWidth=2;g.stroke();
+  for(const x of [66,91]){
+   g.beginPath();g.ellipse(x,44,5.5,8,0,0,Math.PI*2);g.fillStyle='#0b0d16';g.fill();
+   g.beginPath();g.arc(x-1.6,40.5,1.9,0,Math.PI*2);g.fillStyle='#fff';g.fill()
+  }
+  return key
+ }
+ const key=makeKey();
  function mount(scene,looks){
- const face=scene.querySelector('.signal img'),ctx=scene.querySelector('canvas').getContext('2d');
+ const ctx=scene.querySelector('canvas').getContext('2d');
  const pause=scene.querySelector('#pause'),shade=scene.querySelector('#shade'),timer=scene.querySelector('#elapsed,.smallTime'),motion=matchMedia('(prefers-reduced-motion: reduce)');
  const {sin,cos,PI}=Math;
  let kind=2,quiet=motion.matches,dark=false,playing=!quiet,visible=false,last=0,ms=0,frame=0,ended=false;
@@ -24,7 +51,12 @@
     ctx.globalAlpha=1-i*.16;bar(69+side*(36+i*9),4+(22-5*i)*h*(quiet?1:.67+.33*cos(t*2-i)),5,c)
    }
    ctx.globalAlpha=1;
-   face.style.transform='translate(-62%,-50%) rotate('+sin(t)*h*8+'deg) scale('+(quiet?1:1+.09*h)+')';
+   ctx.save();ctx.translate(72,20);
+   if(!quiet)ctx.rotate(sin(t)*h*8*PI/180);
+   const scale=.38*(quiet?1:1+.08*h);
+   ctx.scale(scale,scale);
+   ctx.drawImage(key,-76,-50,120,100);
+   ctx.restore();
   }else if(kind===3){
    for(let j=0;j<3;j++){
     const y=20+(j-1)*12,x=d=>72+59*sin(t+j*1.8-d*.055);

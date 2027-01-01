@@ -230,8 +230,6 @@ h1{font-size:11.6vw}.capsule{font-size:13px}.time{display:none}.tabs{font-size:1
 .night .pearl{background:linear-gradient(125deg,#142c53c9,#0c204cdb);color:white;box-shadow:0 18px 34px #0d2f6344,inset 0 2px 3px #ffffff70,inset 0 -2px 2px #ffffff36}
 .signal{width:144px;height:40px;position:relative}
 .signal canvas{width:100%;height:100%;display:block}
-.signal img{position:absolute;top:50%;left:50%;transform:translate(-63%,-50%);display:none}
-[data-look="2"] .signal img{display:block}
 .pearl button{width:48px;height:48px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;flex:none;font-size:19px;transition:transform .2s}
 .pearl .keep{background:#a2cdff;color:var(--ink);box-shadow:0 1px 5px #2573ae26,inset 0 1px 2px #fff9}
 .night .drop{color:var(--ink);background:white}
@@ -245,7 +243,7 @@ h1{font-size:11.6vw}.capsule{font-size:13px}.time{display:none}.tabs{font-size:1
 .labline p{max-width:475px;min-height:3em;font-size:17px;color:var(--muted)}
 .anim{font-size:15px}
 @media(min-width:761px) and (max-width:900px){nav{font-size:13px}}
-@media(max-width:760px){.slab{min-height:217px}.scene{border-radius:27px}.labline{flex-direction:column;text-align:center;gap:15px}.labline p{font-size:16px}.looks,.anim{font-size:clamp(12px,3.35vw,15px);gap:1px;max-width:100%}.looks{width:100%}.looks button{padding:9px 2px;flex:auto}.anim button{padding:10px 15px}.console{font-size:12px;gap:9px}.console button{padding:6px 10px}.pearl{gap:9px;padding:10px}.pearl button{width:36px;height:36px;font-size:15px}.signal{width:110px;height:31px}.signal img{width:34px}#elapsed{font-size:14px;min-width:43px}.lab h2{max-width:420px}}
+@media(max-width:760px){.slab{min-height:217px}.scene{border-radius:27px}.labline{flex-direction:column;text-align:center;gap:15px}.labline p{font-size:16px}.looks,.anim{font-size:clamp(12px,3.35vw,15px);gap:1px;max-width:100%}.looks{width:100%}.looks button{padding:9px 2px;flex:auto}.anim button{padding:10px 15px}.console{font-size:12px;gap:9px}.console button{padding:6px 10px}.pearl{gap:9px;padding:10px}.pearl button{width:36px;height:36px;font-size:15px}.signal{width:110px;height:31px}#elapsed{font-size:14px;min-width:43px}.lab h2{max-width:420px}}
 @media(max-width:365px){.signal{width:92px}.pearl{gap:7px}.console{gap:5px;font-size:11px}}
 header .logo,footer .logo{width:auto;display:inline-flex;align-items:center;gap:8px}
 .logo img{width:53px;height:auto}

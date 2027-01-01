@@ -2,7 +2,8 @@
 (()=>{
  const mac=$('#mac'),inside=$('#inside'),pages=all('.macPages button'),themes=all('.macThemes button'),system=matchMedia('(prefers-color-scheme:dark)');
  const models=[['Parakeet v3','670 МБ','Несколько языков'],['TinyASR','35 МБ','Telegram · Диктовка на русском'],['Whisper Turbo','1,31 ГБ','Большая модель для русского'],['Whisper Tiny','104 МБ','Короткие фразы на русском'],['Whisper Base','161 МБ','Для коротких заметок'],['Whisper Small','375 МБ','Повседневная диктовка'],['Whisper Medium','946 МБ','Для более мощных Mac']];
- const state={page:0,theme:1,f5:true,key:'D',live:false,model:0,look:1,top:1,clock:true,glass:0,mic:true,access:true,input:true};
+ const initialPage=new URLSearchParams(location.search).get('panel')==='capsule'?1:0;
+ const state={page:initialPage,theme:1,f5:true,key:'D',live:false,model:0,look:1,top:1,clock:true,glass:0,mic:true,access:true,input:true};
  const dark=()=>state.theme===2||state.theme===0&&system.matches;
  const icon=id=>'<svg aria-hidden="true" class="icon"><use href="#'+id+'"/></svg>';
  const mascot='<img class="macBuddy" src="logo.svg" alt="">';
